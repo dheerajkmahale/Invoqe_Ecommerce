@@ -22,3 +22,4 @@ const isCloudinaryConfigured = () => {
 };
 
 module.exports = { cloudinary, isCloudinaryConfigured };
+

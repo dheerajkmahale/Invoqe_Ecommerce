@@ -1,22 +1,23 @@
 const express = require('express');
 const router = express.Router();
+const {
+  registerUser,
+  loginUser,
+  logoutUser,
+  getMe,
+  updateProfile,
+  changePassword,
+} = require('../controllers/authController');
+const { protect } = require('../middleware/authMiddleware');
 
-/**
- * @route   GET /api/auth
- * @desc    Auth module root endpoint
- * @access  Public
- */
-router.get('/', (req, res) => {
-  res.status(200).json({
-    status: 'success',
-    module: 'Authentication & Authorization API',
-    endpoints: {
-      register: 'POST /api/auth/register',
-      login: 'POST /api/auth/login',
-      me: 'GET /api/auth/me',
-      logout: 'POST /api/auth/logout',
-    },
-  });
-});
+// Public routes
+router.post('/register', registerUser);
+router.post('/login', loginUser);
+router.post('/logout', logoutUser);
+
+// Private authenticated routes
+router.get('/me', protect, getMe);
+router.put('/profile', protect, updateProfile);
+router.put('/change-password', protect, changePassword);
 
 module.exports = router;

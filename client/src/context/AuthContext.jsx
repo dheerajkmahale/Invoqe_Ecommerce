@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { authService } from '../services/authService';
 import toast from 'react-hot-toast';
 
 const AuthContext = createContext();
@@ -6,8 +7,8 @@ const AuthContext = createContext();
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
     try {
-      const saved = localStorage.getItem('invoqe_user');
-      return saved ? JSON.parse(saved) : null;
+      const savedUser = localStorage.getItem('invoqe_user');
+      return savedUser ? JSON.parse(savedUser) : null;
     } catch {
       return null;
     }
@@ -17,43 +18,135 @@ export const AuthProvider = ({ children }) => {
     return localStorage.getItem('invoqe_token') || null;
   });
 
+  const [loading, setLoading] = useState(true);
+
+  // Restore and verify user session on app startup
   useEffect(() => {
-    if (user && token) {
-      localStorage.setItem('invoqe_user', JSON.stringify(user));
-      localStorage.setItem('invoqe_token', token);
-    } else {
-      localStorage.removeItem('invoqe_user');
-      localStorage.removeItem('invoqe_token');
-    }
-  }, [user, token]);
-
-  // Demo fast login for Phase 2 UI interaction
-  const demoLogin = (role = 'customer') => {
-    const dummyUser = role === 'admin'
-      ? {
-          _id: 'admin_001',
-          name: 'Invoqe Administrator',
-          email: 'admin@invoqe.com',
-          role: 'admin',
-          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+    const verifyUserSession = async () => {
+      const storedToken = localStorage.getItem('invoqe_token');
+      if (storedToken) {
+        try {
+          const res = await authService.getMe();
+          if (res?.data?.user) {
+            setUser(res.data.user);
+            localStorage.setItem('invoqe_user', JSON.stringify(res.data.user));
+          }
+        } catch {
+          // Token expired or invalid
+          setUser(null);
+          setToken(null);
+          localStorage.removeItem('invoqe_user');
+          localStorage.removeItem('invoqe_token');
         }
-      : {
-          _id: 'cust_001',
-          name: 'Alex Johnson',
-          email: 'alex.johnson@example.com',
-          role: 'customer',
-          avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80',
-        };
+      }
+      setLoading(false);
+    };
 
-    setUser(dummyUser);
-    setToken('demo_jwt_token_phase2');
-    toast.success(`Welcome back, ${dummyUser.name}!`);
+    verifyUserSession();
+  }, []);
+
+  /**
+   * User login with email and password
+   */
+  const login = async (email, password) => {
+    setLoading(true);
+    try {
+      const res = await authService.login({ email, password });
+      const userData = res.data.user;
+      const userToken = res.data.token;
+
+      setUser(userData);
+      setToken(userToken);
+
+      localStorage.setItem('invoqe_user', JSON.stringify(userData));
+      localStorage.setItem('invoqe_token', userToken);
+
+      toast.success(`Welcome back, ${userData.name}!`);
+      return userData;
+    } catch (err) {
+      toast.error(err.message || 'Login failed');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const logout = () => {
-    setUser(null);
-    setToken(null);
-    toast('You have been logged out', { icon: '👋' });
+  /**
+   * User registration
+   */
+  const register = async (userData) => {
+    setLoading(true);
+    try {
+      const res = await authService.register(userData);
+      const newUser = res.data.user;
+      const newToken = res.data.token;
+
+      setUser(newUser);
+      setToken(newToken);
+
+      localStorage.setItem('invoqe_user', JSON.stringify(newUser));
+      localStorage.setItem('invoqe_token', newToken);
+
+      toast.success(`Welcome to Invoqe, ${newUser.name}!`);
+      return newUser;
+    } catch (err) {
+      toast.error(err.message || 'Registration failed');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /**
+   * User logout
+   */
+  const logout = async () => {
+    try {
+      await authService.logout();
+    } catch {
+      // Continue client cleanup even if network fails
+    } finally {
+      setUser(null);
+      setToken(null);
+      localStorage.removeItem('invoqe_user');
+      localStorage.removeItem('invoqe_token');
+      toast('You have been logged out', { icon: '👋' });
+    }
+  };
+
+  /**
+   * Update profile information
+   */
+  const updateProfile = async (profileData) => {
+    try {
+      const res = await authService.updateProfile(profileData);
+      const updatedUser = res.data.user;
+      setUser(updatedUser);
+      localStorage.setItem('invoqe_user', JSON.stringify(updatedUser));
+      toast.success('Profile details updated successfully');
+      return updatedUser;
+    } catch (err) {
+      toast.error(err.message || 'Failed to update profile');
+      throw err;
+    }
+  };
+
+  /**
+   * Change account password
+   */
+  const changePassword = async (currentPassword, newPassword) => {
+    try {
+      const res = await authService.changePassword({ currentPassword, newPassword });
+      if (res.data?.token) {
+        setToken(res.data.token);
+        localStorage.setItem('invoqe_token', res.data.token);
+      }
+      toast.success('Password changed successfully');
+      return res;
+    } catch (err) {
+      toast.error(err.message || 'Failed to change password');
+      throw err;
+    }
   };
 
   const isAuthenticated = !!user;
@@ -64,12 +157,14 @@ export const AuthProvider = ({ children }) => {
       value={{
         user,
         token,
+        loading,
         isAuthenticated,
         isAdmin,
-        demoLogin,
+        login,
+        register,
         logout,
-        setUser,
-        setToken,
+        updateProfile,
+        changePassword,
       }}
     >
       {children}
@@ -84,4 +179,3 @@ export const useAuth = () => {
   }
   return context;
 };
-

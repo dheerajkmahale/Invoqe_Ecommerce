@@ -108,3 +108,4 @@ productSchema.index({ rating: -1 });
 
 const Product = mongoose.model('Product', productSchema);
 module.exports = Product;
+

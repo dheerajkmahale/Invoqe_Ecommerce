@@ -13,6 +13,7 @@ import {
   LogOut,
   PackageCheck,
   UserCheck,
+  LogIn,
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
@@ -27,7 +28,7 @@ const Navbar = () => {
 
   const { cartCount } = useCart();
   const { wishlistCount } = useWishlist();
-  const { user, isAuthenticated, isAdmin, demoLogin, logout } = useAuth();
+  const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
 
   const handleSearch = (e) => {
@@ -43,11 +44,17 @@ const Navbar = () => {
     navigate(`/products?${queryParams.toString()}`);
   };
 
+  const handleLogout = async () => {
+    setAccountDropdownOpen(false);
+    await logout();
+    navigate('/');
+  };
+
   return (
     <nav className="bg-slate-900 text-white sticky top-0 z-50 shadow-lg border-b border-slate-800">
       {/* Top Banner / Announcement Bar */}
       <div className="bg-indigo-600 text-xs font-medium py-1.5 px-4 text-center tracking-wide text-indigo-50 flex items-center justify-center gap-2">
-        <span>✨ Invoqe Internship Project Showcase &bull; <strong>Free Express Delivery</strong> on all orders over ₹999</span>
+        <span>✨ Invoqe Internship Project &bull; <strong>Free Express Delivery</strong> on all orders over ₹999</span>
       </div>
 
       {/* Main Navbar */}
@@ -109,120 +116,105 @@ const Navbar = () => {
 
           {/* Right Action Icons */}
           <div className="flex items-center space-x-2 sm:space-x-5">
-            {/* Account Dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setAccountDropdownOpen((prev) => !prev)}
-                className="flex items-center space-x-2 py-1.5 px-2.5 rounded-xl hover:bg-slate-800 transition text-left"
-              >
-                {isAuthenticated && user?.avatar ? (
-                  <img
-                    src={user.avatar}
-                    alt={user.name}
-                    className="w-8 h-8 rounded-full border border-indigo-500 object-cover"
-                  />
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
-                    <User className="w-4 h-4" />
-                  </div>
-                )}
-                <div className="hidden lg:flex flex-col">
-                  <span className="text-[11px] text-slate-400 leading-none">
-                    {isAuthenticated ? 'Hello,' : 'Sign In'}
-                  </span>
-                  <span className="text-xs font-semibold text-white leading-tight flex items-center gap-1">
-                    {isAuthenticated ? user.name.split(' ')[0] : 'Account'}
-                    <ChevronDown className="w-3 h-3 text-slate-400" />
-                  </span>
-                </div>
-              </button>
-
-              {/* Dropdown Menu */}
-              {accountDropdownOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-64 rounded-2xl bg-slate-800 border border-slate-700 shadow-2xl py-2 z-50 text-sm"
-                  onMouseLeave={() => setAccountDropdownOpen(false)}
+            {/* Account Section */}
+            {isAuthenticated ? (
+              <div className="relative">
+                <button
+                  onClick={() => setAccountDropdownOpen((prev) => !prev)}
+                  className="flex items-center space-x-2 py-1.5 px-2.5 rounded-xl hover:bg-slate-800 transition text-left"
                 >
-                  {isAuthenticated ? (
-                    <>
-                      <div className="px-4 py-3 border-b border-slate-700/80">
-                        <p className="text-xs text-slate-400">Signed in as</p>
-                        <p className="font-semibold text-white truncate">{user.name}</p>
-                        <p className="text-xs text-indigo-400">{user.email}</p>
-                      </div>
+                  <div className="w-8 h-8 rounded-full bg-indigo-600 border border-indigo-400 flex items-center justify-center text-white font-bold text-xs">
+                    {user?.name ? user.name[0].toUpperCase() : 'U'}
+                  </div>
+                  <div className="hidden lg:flex flex-col">
+                    <span className="text-[11px] text-slate-400 leading-none">
+                      {user?.role === 'admin' ? 'Administrator' : 'Account'}
+                    </span>
+                    <span className="text-xs font-semibold text-white leading-tight flex items-center gap-1">
+                      {user?.name?.split(' ')[0]}
+                      <ChevronDown className="w-3 h-3 text-slate-400" />
+                    </span>
+                  </div>
+                </button>
 
-                      <div className="py-1">
-                        <Link
-                          to="/orders"
-                          onClick={() => setAccountDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-slate-300 hover:text-white hover:bg-slate-700/60 transition"
-                        >
-                          <PackageCheck className="w-4 h-4 text-indigo-400" />
-                          My Orders
-                        </Link>
-                        <Link
-                          to="/wishlist"
-                          onClick={() => setAccountDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-slate-300 hover:text-white hover:bg-slate-700/60 transition"
-                        >
-                          <Heart className="w-4 h-4 text-rose-400" />
-                          My Wishlist
-                        </Link>
-                        {isAdmin && (
-                          <Link
-                            to="/admin"
-                            onClick={() => setAccountDropdownOpen(false)}
-                            className="flex items-center gap-2.5 px-4 py-2 text-amber-400 hover:bg-slate-700/60 transition font-medium"
-                          >
-                            <Shield className="w-4 h-4 text-amber-400" />
-                            Admin Dashboard
-                          </Link>
-                        )}
-                      </div>
+                {/* Dropdown Menu */}
+                {accountDropdownOpen && (
+                  <div
+                    className="absolute right-0 mt-2 w-64 rounded-2xl bg-slate-800 border border-slate-700 shadow-2xl py-2 z-50 text-sm"
+                    onMouseLeave={() => setAccountDropdownOpen(false)}
+                  >
+                    <div className="px-4 py-3 border-b border-slate-700/80">
+                      <p className="text-xs text-slate-400">Signed in as</p>
+                      <p className="font-semibold text-white truncate">{user.name}</p>
+                      <p className="text-xs text-indigo-400 truncate">{user.email}</p>
+                    </div>
 
-                      <div className="border-t border-slate-700/80 pt-1">
-                        <button
-                          onClick={() => {
-                            logout();
-                            setAccountDropdownOpen(false);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-4 py-2 text-rose-400 hover:bg-slate-700/60 transition text-left"
+                    <div className="py-1">
+                      <Link
+                        to="/profile"
+                        onClick={() => setAccountDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-slate-300 hover:text-white hover:bg-slate-700/60 transition"
+                      >
+                        <User className="w-4 h-4 text-indigo-400" />
+                        My Profile
+                      </Link>
+                      <Link
+                        to="/orders"
+                        onClick={() => setAccountDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-slate-300 hover:text-white hover:bg-slate-700/60 transition"
+                      >
+                        <PackageCheck className="w-4 h-4 text-emerald-400" />
+                        My Orders
+                      </Link>
+                      <Link
+                        to="/wishlist"
+                        onClick={() => setAccountDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-slate-300 hover:text-white hover:bg-slate-700/60 transition"
+                      >
+                        <Heart className="w-4 h-4 text-rose-400" />
+                        My Wishlist
+                      </Link>
+                      {isAdmin && (
+                        <Link
+                          to="/admin"
+                          onClick={() => setAccountDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-amber-400 hover:bg-slate-700/60 transition font-medium"
                         >
-                          <LogOut className="w-4 h-4" />
-                          Sign Out
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="p-4">
-                      <p className="text-xs text-slate-400 mb-3">
-                        Switch demo account to test customer or admin features:
-                      </p>
+                          <Shield className="w-4 h-4 text-amber-400" />
+                          Admin Dashboard
+                        </Link>
+                      )}
+                    </div>
+
+                    <div className="border-t border-slate-700/80 pt-1">
                       <button
-                        onClick={() => {
-                          demoLogin('customer');
-                          setAccountDropdownOpen(false);
-                        }}
-                        className="w-full mb-2 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs flex items-center justify-center gap-2 transition"
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-rose-400 hover:bg-slate-700/60 transition text-left"
                       >
-                        <UserCheck className="w-4 h-4" />
-                        Sign In as Customer
-                      </button>
-                      <button
-                        onClick={() => {
-                          demoLogin('admin');
-                          setAccountDropdownOpen(false);
-                        }}
-                        className="w-full py-2 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-amber-400 font-medium text-xs flex items-center justify-center gap-2 transition border border-amber-500/30"
-                      >
-                        <Shield className="w-4 h-4" />
-                        Sign In as Admin
+                        <LogOut className="w-4 h-4" />
+                        Sign Out
                       </button>
                     </div>
-                  )}
-                </div>
-              )}
-            </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/login"
+                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition border border-slate-700"
+                >
+                  <LogIn className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Sign In</span>
+                </Link>
+                <Link
+                  to="/register"
+                  className="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+                >
+                  Register
+                </Link>
+              </div>
+            )}
 
             {/* Wishlist Link */}
             <Link
@@ -311,6 +303,13 @@ const Navbar = () => {
                 <div className="text-xs text-slate-400">
                   Signed in as <strong className="text-white">{user.name}</strong>
                 </div>
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block text-xs font-medium text-slate-200 py-1"
+                >
+                  My Profile
+                </Link>
                 {isAdmin && (
                   <Link
                     to="/admin"
@@ -321,10 +320,7 @@ const Navbar = () => {
                   </Link>
                 )}
                 <button
-                  onClick={() => {
-                    logout();
-                    setMobileMenuOpen(false);
-                  }}
+                  onClick={handleLogout}
                   className="text-xs text-rose-400 hover:underline py-1"
                 >
                   Sign Out
@@ -332,24 +328,20 @@ const Navbar = () => {
               </div>
             ) : (
               <div className="flex gap-2">
-                <button
-                  onClick={() => {
-                    demoLogin('customer');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="flex-1 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
+                <Link
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex-1 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold text-center"
                 >
-                  Customer Demo
-                </button>
-                <button
-                  onClick={() => {
-                    demoLogin('admin');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="flex-1 py-2 rounded-lg bg-slate-800 text-amber-400 text-xs font-semibold border border-amber-500/30"
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex-1 py-2 rounded-lg bg-slate-800 text-slate-200 text-xs font-semibold text-center border border-slate-700"
                 >
-                  Admin Demo
-                </button>
+                  Register
+                </Link>
               </div>
             )}
           </div>
@@ -360,4 +352,3 @@ const Navbar = () => {
 };
 
 export default Navbar;
-

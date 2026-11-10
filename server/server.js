@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
 const dotenv = require('dotenv');
 
@@ -75,9 +76,10 @@ const limiter = rateLimit({
 });
 app.use('/api', limiter);
 
-// Body Parsers
+// Body Parsers & Cookie Parser
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(cookieParser());
 
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {
@@ -121,7 +123,6 @@ const server = app.listen(PORT, () => {
 // Handle unhandled promise rejections
 process.on('unhandledRejection', (err) => {
   console.error(`[Unhandled Rejection Error]: ${err.message}`);
-  // In production, keep server alive or perform graceful restart
 });
 
 module.exports = app;
