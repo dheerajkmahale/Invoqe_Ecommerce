@@ -1,24 +1,27 @@
 const express = require('express');
 const router = express.Router();
+const {
+  getCart,
+  addToCart,
+  updateCartItem,
+  removeFromCart,
+  clearCart,
+  syncCart,
+} = require('../controllers/cartController');
+const { protect } = require('../middleware/authMiddleware');
 
-/**
- * @route   GET /api/cart
- * @desc    Shopping Cart module root endpoint
- * @access  Private
- */
-router.get('/', (req, res) => {
-  res.status(200).json({
-    status: 'success',
-    module: 'Shopping Cart API',
-    endpoints: {
-      getCart: 'GET /api/cart',
-      addItem: 'POST /api/cart',
-      updateItem: 'PUT /api/cart/:productId',
-      removeItem: 'DELETE /api/cart/:productId',
-      clearCart: 'DELETE /api/cart',
-    },
-  });
-});
+// All cart operations require authenticated user session
+router.use(protect);
+
+router.route('/')
+  .get(getCart)
+  .post(addToCart)
+  .delete(clearCart);
+
+router.post('/sync', syncCart);
+
+router.route('/:productId')
+  .put(updateCartItem)
+  .delete(removeFromCart);
 
 module.exports = router;
-

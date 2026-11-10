@@ -8,6 +8,8 @@ import {
   Tag,
   Truck,
   RotateCcw,
+  Loader2,
+  AlertTriangle,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import EmptyState from '../components/common/EmptyState';
@@ -15,7 +17,8 @@ import { formatCurrency } from '../utils/formatters';
 import toast from 'react-hot-toast';
 
 const CartPage = () => {
-  const { cartItems, updateQuantity, removeFromCart, clearCart, cartTotal, cartCount } = useCart();
+  const { cartItems, loading, updateQuantity, removeFromCart, clearCart, cartTotal, cartCount } =
+    useCart();
   const [couponCode, setCouponCode] = useState('');
   const [discountPercent, setDiscountPercent] = useState(0);
   const [appliedCode, setAppliedCode] = useState('');
@@ -43,6 +46,17 @@ const CartPage = () => {
     setCouponCode('');
     toast('Coupon removed', { icon: '🏷️' });
   };
+
+  if (loading && cartItems.length === 0) {
+    return (
+      <div className="bg-slate-50 min-h-screen py-16 flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mx-auto" />
+          <p className="text-sm font-semibold text-slate-600">Loading your cart...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (cartCount === 0) {
     return (
@@ -98,11 +112,14 @@ const CartPage = () => {
           {/* Left Column: Cart Items List */}
           <div className="lg:col-span-8 space-y-4">
             {cartItems.map((item) => {
-              const product = item.product;
-              const id = product._id || product.id;
-              const unitPrice = product.salePrice ?? product.price ?? 0;
+              const product = item.product || {};
+              const id = product._id || product.id || item.productId;
+              const unitPrice = item.price ?? product.price ?? product.salePrice ?? 0;
+              const originalPrice = product.originalPrice || 0;
               const itemTotal = unitPrice * item.quantity;
-              const maxStock = product.stock || 20;
+              const maxStock = product.stock ?? 99;
+              const title = product.name || product.title || 'Product';
+              const thumbnail = product.thumbnail || product.images?.[0] || '';
 
               return (
                 <div
@@ -116,30 +133,36 @@ const CartPage = () => {
                       className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-slate-100 shrink-0 border border-slate-200"
                     >
                       <img
-                        src={product.thumbnail || product.images?.[0]}
-                        alt={product.title}
+                        src={thumbnail}
+                        alt={title}
                         className="w-full h-full object-cover object-center"
                       />
                     </Link>
 
                     <div className="space-y-1">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
-                        {product.brand}
+                        {product.brand || 'Invoqe'}
                       </span>
                       <Link
                         to={`/product/${id}`}
                         className="block font-semibold text-sm sm:text-base text-slate-900 hover:text-indigo-600 line-clamp-1 transition"
                       >
-                        {product.title}
+                        {title}
                       </Link>
                       <div className="flex items-center gap-2 text-xs text-slate-500">
                         <span>Unit: <strong>{formatCurrency(unitPrice)}</strong></span>
-                        {product.price > unitPrice && (
+                        {originalPrice > unitPrice && (
                           <span className="line-through text-slate-400">
-                            {formatCurrency(product.price)}
+                            {formatCurrency(originalPrice)}
                           </span>
                         )}
                       </div>
+                      {item.quantity >= maxStock && (
+                        <div className="flex items-center gap-1 text-[11px] font-medium text-amber-600">
+                          <AlertTriangle className="w-3 h-3" />
+                          <span>Max available stock reached ({maxStock})</span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -149,6 +172,7 @@ const CartPage = () => {
                       <button
                         onClick={() => updateQuantity(id, item.quantity - 1)}
                         className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 font-bold text-sm"
+                        title="Decrease quantity"
                       >
                         -
                       </button>
@@ -158,7 +182,8 @@ const CartPage = () => {
                       <button
                         onClick={() => updateQuantity(id, item.quantity + 1)}
                         disabled={item.quantity >= maxStock}
-                        className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 font-bold text-sm disabled:opacity-40"
+                        className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 font-bold text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={item.quantity >= maxStock ? 'Max available stock reached' : 'Increase quantity'}
                       >
                         +
                       </button>
@@ -306,4 +331,3 @@ const CartPage = () => {
 };
 
 export default CartPage;
-

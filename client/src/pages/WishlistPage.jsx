@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, ShoppingCart, Trash2, ArrowRight } from 'lucide-react';
+import { Heart, ShoppingCart, Trash2, ArrowRight, Loader2 } from 'lucide-react';
 import { useWishlist } from '../context/WishlistContext';
 import { useCart } from '../context/CartContext';
 import RatingStars from '../components/common/RatingStars';
@@ -9,14 +9,26 @@ import { formatCurrency, calculateDiscount } from '../utils/formatters';
 import toast from 'react-hot-toast';
 
 const WishlistPage = () => {
-  const { wishlistItems, removeFromWishlist, wishlistCount } = useWishlist();
+  const { wishlistItems, loading, removeFromWishlist, wishlistCount } = useWishlist();
   const { addToCart } = useCart();
 
   const handleMoveToCart = (product) => {
+    const title = product.name || product.title || 'Product';
     addToCart(product, 1);
-    removeFromWishlist(product.id || product._id);
-    toast.success(`Moved "${product.title}" to your cart!`);
+    removeFromWishlist(product._id || product.id);
+    toast.success(`Moved "${title}" to your cart!`);
   };
+
+  if (loading && wishlistItems.length === 0) {
+    return (
+      <div className="bg-slate-50 min-h-screen py-16 flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mx-auto" />
+          <p className="text-sm font-semibold text-slate-600">Loading your wishlist...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (wishlistCount === 0) {
     return (
@@ -60,9 +72,13 @@ const WishlistPage = () => {
         {/* Wishlist Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {wishlistItems.map((product) => {
-            const id = product.id || product._id;
-            const discount = calculateDiscount(product.price, product.salePrice);
+            const id = product._id || product.id;
+            const title = product.name || product.title || 'Product';
+            const currentPrice = product.price ?? product.salePrice ?? 0;
+            const originalPrice = product.originalPrice || 0;
+            const discount = calculateDiscount(originalPrice, currentPrice);
             const isOutOfStock = product.stock <= 0;
+            const thumbnail = product.thumbnail || product.images?.[0] || '';
 
             return (
               <div
@@ -73,8 +89,8 @@ const WishlistPage = () => {
                 <div className="relative aspect-square w-full overflow-hidden bg-slate-50">
                   <Link to={`/product/${id}`} className="block w-full h-full">
                     <img
-                      src={product.thumbnail || product.images?.[0]}
-                      alt={product.title}
+                      src={thumbnail}
+                      alt={title}
                       className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                     />
                   </Link>
@@ -99,24 +115,24 @@ const WishlistPage = () => {
                 <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
-                      {product.brand}
+                      {product.brand || 'Invoqe'}
                     </span>
                     <Link to={`/product/${id}`} className="block">
                       <h3 className="text-sm font-semibold text-slate-900 group-hover:text-indigo-600 transition line-clamp-2 mb-2">
-                        {product.title}
+                        {title}
                       </h3>
                     </Link>
-                    <RatingStars rating={product.rating} numReviews={product.numReviews} size="w-3.5 h-3.5" />
+                    <RatingStars rating={product.rating || 4.5} numReviews={product.numReviews || 0} size="w-3.5 h-3.5" />
                   </div>
 
                   <div className="pt-3 border-t border-slate-100 mt-3">
                     <div className="flex items-baseline gap-2 mb-3">
                       <span className="text-lg font-bold text-slate-900">
-                        {formatCurrency(product.salePrice || product.price)}
+                        {formatCurrency(currentPrice)}
                       </span>
-                      {product.salePrice && product.price > product.salePrice && (
+                      {originalPrice > currentPrice && (
                         <span className="text-xs text-slate-400 line-through">
-                          {formatCurrency(product.price)}
+                          {formatCurrency(originalPrice)}
                         </span>
                       )}
                     </div>
@@ -127,7 +143,7 @@ const WishlistPage = () => {
                       className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
                         isOutOfStock
                           ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                          : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm'
+                          : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm active:scale-95'
                       }`}
                     >
                       <ShoppingCart className="w-3.5 h-3.5" />
@@ -145,4 +161,3 @@ const WishlistPage = () => {
 };
 
 export default WishlistPage;
-
