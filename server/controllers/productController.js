@@ -1,0 +1,351 @@
+const Product = require('../models/Product');
+const Category = require('../models/Category');
+
+/**
+ * @desc    Get all products with searching, filtering, sorting, and pagination
+ * @route   GET /api/products
+ * @access  Public
+ */
+const getProducts = async (req, res, next) => {
+  try {
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = parseInt(req.query.limit, 10) || 12;
+    const skip = (page - 1) * limit;
+
+    const query = {};
+
+    // 1. Text keyword search
+    if (req.query.search) {
+      const searchRegex = new RegExp(req.query.search.trim(), 'i');
+      query.$or = [
+        { name: searchRegex },
+        { brand: searchRegex },
+        { description: searchRegex },
+        { categoryName: searchRegex },
+      ];
+    }
+
+    // 2. Category filter (supports either slug or category ID)
+    if (req.query.category && req.query.category !== 'all') {
+      query.$or = [
+        { categorySlug: req.query.category.toLowerCase() },
+        ...(req.query.category.match(/^[0-9a-fA-F]{24}$/)
+          ? [{ category: req.query.category }]
+          : []),
+      ];
+    }
+
+    // 3. Brand filter
+    if (req.query.brand) {
+      query.brand = new RegExp(`^${req.query.brand.trim()}$`, 'i');
+    }
+
+    // 4. Price range filter
+    if (req.query.minPrice !== undefined || req.query.maxPrice !== undefined) {
+      query.price = {};
+      if (req.query.minPrice !== undefined) {
+        query.price.$gte = Number(req.query.minPrice);
+      }
+      if (req.query.maxPrice !== undefined) {
+        query.price.$lte = Number(req.query.maxPrice);
+      }
+    }
+
+    // 5. Minimum customer rating filter
+    if (req.query.rating) {
+      query.rating = { $gte: Number(req.query.rating) };
+    }
+
+    // 6. In-stock filter
+    if (req.query.inStock === 'true' || req.query.inStock === true) {
+      query.stock = { $gt: 0 };
+    }
+
+    // Sorting
+    let sortOptions = { createdAt: -1 };
+    if (req.query.sort) {
+      switch (req.query.sort) {
+        case 'price-low':
+        case 'price-asc':
+          sortOptions = { price: 1 };
+          break;
+        case 'price-high':
+        case 'price-desc':
+          sortOptions = { price: -1 };
+          break;
+        case 'rating':
+          sortOptions = { rating: -1, numReviews: -1 };
+          break;
+        case 'popular':
+          sortOptions = { numReviews: -1 };
+          break;
+        case 'newest':
+          sortOptions = { createdAt: -1 };
+          break;
+        default:
+          sortOptions = { createdAt: -1 };
+      }
+    }
+
+    const total = await Product.countDocuments(query);
+    const products = await Product.find(query)
+      .populate('category', 'name slug')
+      .sort(sortOptions)
+      .skip(skip)
+      .limit(limit);
+
+    res.status(200).json({
+      status: 'success',
+      total,
+      page,
+      pages: Math.ceil(total / limit) || 1,
+      count: products.length,
+      data: {
+        products,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @desc    Get single product by ID
+ * @route   GET /api/products/:id
+ * @access  Public
+ */
+const getProductById = async (req, res, next) => {
+  try {
+    const product = await Product.findById(req.params.id).populate('category', 'name slug');
+
+    if (!product) {
+      res.status(404);
+      throw new Error(`Product not found with identifier [${req.params.id}]`);
+    }
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        product,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @desc    Get featured products
+ * @route   GET /api/products/featured
+ * @access  Public
+ */
+const getFeaturedProducts = async (req, res, next) => {
+  try {
+    const products = await Product.find({ isFeatured: true })
+      .populate('category', 'name slug')
+      .limit(8);
+
+    res.status(200).json({
+      status: 'success',
+      count: products.length,
+      data: {
+        products,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @desc    Get trending products
+ * @route   GET /api/products/trending
+ * @access  Public
+ */
+const getTrendingProducts = async (req, res, next) => {
+  try {
+    const products = await Product.find({ isTrending: true })
+      .populate('category', 'name slug')
+      .limit(8);
+
+    res.status(200).json({
+      status: 'success',
+      count: products.length,
+      data: {
+        products,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @desc    Create a new product
+ * @route   POST /api/products
+ * @access  Private/Admin
+ */
+const createProduct = async (req, res, next) => {
+  try {
+    const {
+      name,
+      description,
+      brand,
+      price,
+      originalPrice,
+      category,
+      categorySlug,
+      categoryName,
+      thumbnail,
+      images,
+      stock,
+      specifications,
+      features,
+      badge,
+      isFeatured,
+      isTrending,
+    } = req.body;
+
+    if (!name || !description || !brand || price === undefined || !thumbnail) {
+      res.status(400);
+      throw new Error('Please provide name, description, brand, price, and thumbnail');
+    }
+
+    // Resolve category details
+    let resolvedCategory = category;
+    let resolvedSlug = categorySlug || 'general';
+    let resolvedName = categoryName || 'General';
+
+    if (category) {
+      const catDoc = await Category.findById(category);
+      if (catDoc) {
+        resolvedSlug = catDoc.slug;
+        resolvedName = catDoc.name;
+      }
+    } else if (categorySlug) {
+      const catDoc = await Category.findOne({ slug: categorySlug.toLowerCase() });
+      if (catDoc) {
+        resolvedCategory = catDoc._id;
+        resolvedSlug = catDoc.slug;
+        resolvedName = catDoc.name;
+      }
+    }
+
+    const product = await Product.create({
+      name: name.trim(),
+      description,
+      brand: brand.trim(),
+      price: Number(price),
+      originalPrice: originalPrice ? Number(originalPrice) : Number(price),
+      category: resolvedCategory,
+      categorySlug: resolvedSlug,
+      categoryName: resolvedName,
+      thumbnail,
+      images: images && images.length > 0 ? images : [thumbnail],
+      stock: stock !== undefined ? Number(stock) : 10,
+      specifications: specifications || [],
+      features: features || [],
+      badge: badge || '',
+      isFeatured: !!isFeatured,
+      isTrending: !!isTrending,
+    });
+
+    res.status(201).json({
+      status: 'success',
+      message: 'Product created successfully',
+      data: {
+        product,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @desc    Update existing product
+ * @route   PUT /api/products/:id
+ * @access  Private/Admin
+ */
+const updateProduct = async (req, res, next) => {
+  try {
+    const product = await Product.findById(req.params.id);
+
+    if (!product) {
+      res.status(404);
+      throw new Error('Product not found');
+    }
+
+    const fields = [
+      'name',
+      'description',
+      'brand',
+      'price',
+      'originalPrice',
+      'category',
+      'categorySlug',
+      'categoryName',
+      'thumbnail',
+      'images',
+      'stock',
+      'specifications',
+      'features',
+      'badge',
+      'isFeatured',
+      'isTrending',
+    ];
+
+    fields.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        product[field] = req.body[field];
+      }
+    });
+
+    const updatedProduct = await product.save();
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Product updated successfully',
+      data: {
+        product: updatedProduct,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @desc    Delete product
+ * @route   DELETE /api/products/:id
+ * @access  Private/Admin
+ */
+const deleteProduct = async (req, res, next) => {
+  try {
+    const product = await Product.findById(req.params.id);
+
+    if (!product) {
+      res.status(404);
+      throw new Error('Product not found');
+    }
+
+    await Product.findByIdAndDelete(req.params.id);
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Product deleted successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  getProducts,
+  getProductById,
+  getFeaturedProducts,
+  getTrendingProducts,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+};

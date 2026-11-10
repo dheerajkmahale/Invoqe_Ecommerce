@@ -1,23 +1,25 @@
 const express = require('express');
 const router = express.Router();
+const {
+  getProducts,
+  getProductById,
+  getFeaturedProducts,
+  getTrendingProducts,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+} = require('../controllers/productController');
+const { protect, admin } = require('../middleware/authMiddleware');
 
-/**
- * @route   GET /api/products
- * @desc    Products module root endpoint
- * @access  Public
- */
-router.get('/', (req, res) => {
-  res.status(200).json({
-    status: 'success',
-    module: 'Products Catalog API',
-    endpoints: {
-      getProducts: 'GET /api/products',
-      getProductById: 'GET /api/products/:id',
-      getFeatured: 'GET /api/products/featured',
-      getTrending: 'GET /api/products/trending',
-    },
-  });
-});
+// Public catalog routes
+router.get('/', getProducts);
+router.get('/featured', getFeaturedProducts);
+router.get('/trending', getTrendingProducts);
+router.get('/:id', getProductById);
+
+// Admin-only management routes
+router.post('/', protect, admin, createProduct);
+router.put('/:id', protect, admin, updateProduct);
+router.delete('/:id', protect, admin, deleteProduct);
 
 module.exports = router;
-

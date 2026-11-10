@@ -6,24 +6,65 @@ import CategoryGrid from '../components/home/CategoryGrid';
 import PromoBanners from '../components/home/PromoBanners';
 import ProductCard from '../components/product/ProductCard';
 import ProductSkeleton from '../components/common/ProductSkeleton';
+import { productService } from '../services/productService';
 import { MOCK_PRODUCTS } from '../utils/mockProducts';
 
 const HomePage = () => {
   const [loading, setLoading] = useState(true);
-  const [products, setProducts] = useState([]);
+  const [trendingProducts, setTrendingProducts] = useState([]);
+  const [featuredProducts, setFeaturedProducts] = useState([]);
+  const [topDeals, setTopDeals] = useState([]);
 
   useEffect(() => {
-    // Simulate brief network fetch for smooth UI transition
-    const timer = setTimeout(() => {
-      setProducts(MOCK_PRODUCTS);
-      setLoading(false);
-    }, 200);
-    return () => clearTimeout(timer);
-  }, []);
+    let isMounted = true;
 
-  const trendingProducts = products.filter((p) => p.isTrending).slice(0, 4);
-  const featuredProducts = products.filter((p) => p.isFeatured).slice(0, 4);
-  const topDeals = products.slice(4, 8);
+    const fetchHomeCatalog = async () => {
+      try {
+        const [trendingRes, featuredRes, allRes] = await Promise.allSettled([
+          productService.getTrendingProducts(),
+          productService.getFeaturedProducts(),
+          productService.getProducts({ limit: 8 }),
+        ]);
+
+        if (!isMounted) return;
+
+        // Trending products
+        if (trendingRes.status === 'fulfilled' && trendingRes.value?.data?.products?.length > 0) {
+          setTrendingProducts(trendingRes.value.data.products);
+        } else {
+          setTrendingProducts(MOCK_PRODUCTS.filter((p) => p.isTrending).slice(0, 4));
+        }
+
+        // Featured products
+        if (featuredRes.status === 'fulfilled' && featuredRes.value?.data?.products?.length > 0) {
+          setFeaturedProducts(featuredRes.value.data.products);
+        } else {
+          setFeaturedProducts(MOCK_PRODUCTS.filter((p) => p.isFeatured).slice(0, 4));
+        }
+
+        // Top deals
+        if (allRes.status === 'fulfilled' && allRes.value?.data?.products?.length > 0) {
+          setTopDeals(allRes.value.data.products.slice(4, 8));
+        } else {
+          setTopDeals(MOCK_PRODUCTS.slice(4, 8));
+        }
+      } catch {
+        if (isMounted) {
+          setTrendingProducts(MOCK_PRODUCTS.filter((p) => p.isTrending).slice(0, 4));
+          setFeaturedProducts(MOCK_PRODUCTS.filter((p) => p.isFeatured).slice(0, 4));
+          setTopDeals(MOCK_PRODUCTS.slice(4, 8));
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    fetchHomeCatalog();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <div className="bg-slate-50 min-h-screen">
@@ -64,7 +105,7 @@ const HomePage = () => {
             <ProductSkeleton count={4} />
           ) : (
             trendingProducts.map((product) => (
-              <ProductCard key={product.id || product._id} product={product} />
+              <ProductCard key={product._id || product.id} product={product} />
             ))
           )}
         </div>
@@ -104,7 +145,7 @@ const HomePage = () => {
             <ProductSkeleton count={4} />
           ) : (
             featuredProducts.map((product) => (
-              <ProductCard key={product.id || product._id} product={product} />
+              <ProductCard key={product._id || product.id} product={product} />
             ))
           )}
         </div>
@@ -142,7 +183,7 @@ const HomePage = () => {
               <ProductSkeleton count={4} />
             ) : (
               topDeals.map((product) => (
-                <ProductCard key={product.id || product._id} product={product} />
+                <ProductCard key={product._id || product.id} product={product} />
               ))
             )}
           </div>
@@ -153,4 +194,3 @@ const HomePage = () => {
 };
 
 export default HomePage;
-

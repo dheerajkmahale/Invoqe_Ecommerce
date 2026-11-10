@@ -1,21 +1,21 @@
 const express = require('express');
 const router = express.Router();
+const {
+  getCategories,
+  getCategoryBySlug,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+} = require('../controllers/categoryController');
+const { protect, admin } = require('../middleware/authMiddleware');
 
-/**
- * @route   GET /api/categories
- * @desc    Categories module root endpoint
- * @access  Public
- */
-router.get('/', (req, res) => {
-  res.status(200).json({
-    status: 'success',
-    module: 'Category Management API',
-    endpoints: {
-      getCategories: 'GET /api/categories',
-      getCategoryBySlug: 'GET /api/categories/:slug',
-    },
-  });
-});
+// Public catalog routes
+router.get('/', getCategories);
+router.get('/:slug', getCategoryBySlug);
+
+// Admin-only management routes
+router.post('/', protect, admin, createCategory);
+router.put('/:id', protect, admin, updateCategory);
+router.delete('/:id', protect, admin, deleteCategory);
 
 module.exports = router;
-

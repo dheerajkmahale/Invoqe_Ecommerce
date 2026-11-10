@@ -17,6 +17,7 @@ import ProductCard from '../components/product/ProductCard';
 import EmptyState from '../components/common/EmptyState';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
+import { productService } from '../services/productService';
 import { MOCK_PRODUCTS } from '../utils/mockProducts';
 import { formatCurrency, calculateDiscount } from '../utils/formatters';
 import toast from 'react-hot-toast';
@@ -31,20 +32,62 @@ const ProductDetailPage = () => {
   const [selectedImage, setSelectedImage] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [relatedProducts, setRelatedProducts] = useState([]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    let isMounted = true;
     setLoading(true);
 
-    const found = MOCK_PRODUCTS.find((p) => (p.id || p._id) === id);
-    if (found) {
-      setProduct(found);
-      setSelectedImage(found.thumbnail || found.images?.[0] || '');
-      setQuantity(1);
-    } else {
-      setProduct(null);
-    }
-    setLoading(false);
+    const fetchProduct = async () => {
+      try {
+        const res = await productService.getProductById(id);
+        if (isMounted && res?.data?.product) {
+          const prod = res.data.product;
+          setProduct(prod);
+          setSelectedImage(prod.thumbnail || prod.images?.[0] || '');
+          setQuantity(1);
+
+          // Fetch related products in category
+          if (prod.categorySlug) {
+            const relRes = await productService.getProducts({
+              category: prod.categorySlug,
+              limit: 5,
+            });
+            if (isMounted && relRes?.data?.products) {
+              setRelatedProducts(
+                relRes.data.products.filter((p) => p._id !== prod._id).slice(0, 4)
+              );
+            }
+          }
+        }
+      } catch {
+        // Fallback to local mock if MongoDB ID doesn't match
+        const found = MOCK_PRODUCTS.find((p) => (p.id || p._id) === id);
+        if (isMounted) {
+          if (found) {
+            setProduct(found);
+            setSelectedImage(found.thumbnail || found.images?.[0] || '');
+            setQuantity(1);
+            setRelatedProducts(
+              MOCK_PRODUCTS.filter(
+                (p) => p.category === found.category && (p.id || p._id) !== id
+              ).slice(0, 4)
+            );
+          } else {
+            setProduct(null);
+          }
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    fetchProduct();
+
+    return () => {
+      isMounted = false;
+    };
   }, [id]);
 
   if (loading) {
@@ -75,7 +118,8 @@ const ProductDetailPage = () => {
     );
   }
 
-  const isWishlisted = isInWishlist(product.id || product._id);
+  const prodId = product._id || product.id;
+  const isWishlisted = isInWishlist(prodId);
   const discount = calculateDiscount(product.price, product.salePrice);
   const isOutOfStock = product.stock <= 0;
   const maxStock = product.stock || 10;
@@ -98,11 +142,6 @@ const ProductDetailPage = () => {
     }
   };
 
-  // Related products
-  const relatedProducts = MOCK_PRODUCTS.filter(
-    (p) => p.category === product.category && (p.id || p._id) !== (product.id || product._id)
-  ).slice(0, 4);
-
   return (
     <div className="bg-slate-50 min-h-screen py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -113,13 +152,13 @@ const ProductDetailPage = () => {
           </Link>
           <ChevronRight className="w-3.5 h-3.5 shrink-0" />
           <Link
-            to={`/products?category=${product.category}`}
+            to={`/products?category=${product.categorySlug || product.category}`}
             className="hover:text-indigo-600 capitalize"
           >
-            {product.categoryName || product.category}
+            {product.categoryName || product.categorySlug || 'Products'}
           </Link>
           <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-          <span className="text-slate-900 font-medium truncate">{product.title}</span>
+          <span className="text-slate-900 font-medium truncate">{product.name || product.title}</span>
         </nav>
 
         {/* Main Product Showcase Card */}
@@ -131,7 +170,7 @@ const ProductDetailPage = () => {
               <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-slate-50 border border-slate-100 flex items-center justify-center group">
                 <img
                   src={selectedImage}
-                  alt={product.title}
+                  alt={product.name || product.title}
                   className="w-full h-full object-cover object-center group-hover:scale-105 transition duration-500"
                 />
 
@@ -174,7 +213,7 @@ const ProductDetailPage = () => {
                     >
                       <img
                         src={img}
-                        alt={`${product.title} angle ${idx + 1}`}
+                        alt={`${product.name || product.title} angle ${idx + 1}`}
                         className="w-full h-full object-cover"
                       />
                     </button>
@@ -192,13 +231,13 @@ const ProductDetailPage = () => {
                     {product.brand}
                   </span>
                   <span className="text-xs text-slate-400 font-medium capitalize">
-                    {product.categoryName || product.category}
+                    {product.categoryName || product.categorySlug}
                   </span>
                 </div>
 
                 {/* Title */}
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug mb-3">
-                  {product.title}
+                  {product.name || product.title}
                 </h1>
 
                 {/* Rating */}
@@ -218,15 +257,15 @@ const ProductDetailPage = () => {
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 mb-6">
                   <div className="flex items-baseline gap-3 mb-1">
                     <span className="text-3xl sm:text-4xl font-extrabold text-slate-900">
-                      {formatCurrency(product.salePrice || product.price)}
+                      {formatCurrency(product.price)}
                     </span>
-                    {product.salePrice && product.price > product.salePrice && (
+                    {product.originalPrice && product.originalPrice > product.price && (
                       <>
                         <span className="text-base text-slate-400 line-through">
-                          {formatCurrency(product.price)}
+                          {formatCurrency(product.originalPrice)}
                         </span>
                         <span className="text-sm font-bold text-rose-600">
-                          Save {formatCurrency(product.price - product.salePrice)} ({discount}% OFF)
+                          Save {formatCurrency(product.originalPrice - product.price)} ({discount}% OFF)
                         </span>
                       </>
                     )}
@@ -241,20 +280,20 @@ const ProductDetailPage = () => {
                   {product.description}
                 </p>
 
-                {/* Key Features */}
-                {product.features && (
+                {/* Specifications */}
+                {product.specifications && product.specifications.length > 0 && (
                   <div className="mb-6">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-2.5">
-                      Highlights & Specifications
+                      Technical Specifications
                     </h4>
-                    <ul className="space-y-1.5 text-xs text-slate-600">
-                      {product.features.map((feature, idx) => (
-                        <li key={idx} className="flex items-start gap-2">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{feature}</span>
-                        </li>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      {product.specifications.map((spec, idx) => (
+                        <div key={idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                          <span className="text-slate-400 block text-[10px]">{spec.key}</span>
+                          <span className="font-semibold text-slate-800">{spec.value}</span>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   </div>
                 )}
               </div>
@@ -364,48 +403,6 @@ const ProductDetailPage = () => {
           </div>
         </div>
 
-        {/* Customer Reviews Section */}
-        <section className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-10 shadow-sm mb-12">
-          <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-100">
-            <div>
-              <h3 className="text-xl font-bold text-slate-900">
-                Customer Ratings & Reviews
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Based on {product.numReviews?.toLocaleString()} verified global ratings
-              </p>
-            </div>
-            <div className="text-right">
-              <span className="text-3xl font-black text-slate-900">{product.rating}</span>
-              <span className="text-sm text-slate-400"> / 5.0</span>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-bold text-xs text-slate-900">Rahul Sharma</span>
-                <span className="text-[11px] text-slate-400">Verified Buyer &bull; 2 weeks ago</span>
-              </div>
-              <RatingStars rating={5} size="w-3.5 h-3.5" showNumber={false} />
-              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                Absolute premium build quality! Arrived within 48 hours in original factory packaging. Highly satisfied with Invoqe&apos;s seamless ordering.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-bold text-xs text-slate-900">Priya Nair</span>
-                <span className="text-[11px] text-slate-400">Verified Buyer &bull; 1 month ago</span>
-              </div>
-              <RatingStars rating={4.8} size="w-3.5 h-3.5" showNumber={false} />
-              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                Exceeded my expectations. Excellent battery life and performance. Worth every rupee.
-              </p>
-            </div>
-          </div>
-        </section>
-
         {/* Related Products Grid */}
         {relatedProducts.length > 0 && (
           <section>
@@ -414,7 +411,7 @@ const ProductDetailPage = () => {
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {relatedProducts.map((p) => (
-                <ProductCard key={p.id || p._id} product={p} />
+                <ProductCard key={p._id || p.id} product={p} />
               ))}
             </div>
           </section>
@@ -425,4 +422,3 @@ const ProductDetailPage = () => {
 };
 
 export default ProductDetailPage;
-
