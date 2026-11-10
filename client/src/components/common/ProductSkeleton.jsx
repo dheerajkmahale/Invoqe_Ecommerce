@@ -40,3 +40,4 @@ const ProductSkeleton = ({ count = 4 }) => {
 };
 
 export default ProductSkeleton;
+

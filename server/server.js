@@ -2,45 +2,126 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const rateLimit = require('express-rate-limit');
 const dotenv = require('dotenv');
 
 // Load environment variables
 dotenv.config();
 
+// Import database connection
+const { connectDB } = require('./config/db');
+
+// Import middlewares
+const notFoundHandler = require('./middleware/notFoundMiddleware');
+const errorHandler = require('./middleware/errorMiddleware');
+
+// Import modular routes
+const authRoutes = require('./routes/authRoutes');
+const userRoutes = require('./routes/userRoutes');
+const productRoutes = require('./routes/productRoutes');
+const categoryRoutes = require('./routes/categoryRoutes');
+const cartRoutes = require('./routes/cartRoutes');
+const orderRoutes = require('./routes/orderRoutes');
+const reviewRoutes = require('./routes/reviewRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Security & utility middleware
+// Initialize MongoDB connection
+connectDB();
+
+// Security HTTP Headers
 app.use(helmet());
-app.use(morgan('dev'));
+
+// Development request logger
+if (process.env.NODE_ENV === 'development') {
+  app.use(morgan('dev'));
+}
+
+// Cross-Origin Resource Sharing (CORS)
+const allowedOrigins = [
+  process.env.CLIENT_URL || 'http://localhost:5173',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps, curl, postman)
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`Origin ${origin} not allowed by CORS`));
+      }
+    },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
 
-// Health Check API
+// Global Rate Limiter (Protects against brute force and DDoS)
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 500, // Limit each IP to 500 requests per window
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    status: 'fail',
+    message: 'Too many requests from this IP, please try again after 15 minutes',
+  },
+});
+app.use('/api', limiter);
+
+// Body Parsers
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Health Check Endpoint
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     status: 'success',
     message: 'Invoqe E-Commerce API is running smoothly',
-    timestamp: new Date().toISOString(),
-    environment: process.env.NODE_ENV || 'development',
   });
 });
 
-// Root API Endpoint
+// Root Welcome Endpoint
 app.get('/', (req, res) => {
-  res.send('Welcome to Invoqe E-Commerce API Backend');
+  res.status(200).json({
+    status: 'success',
+    message: 'Welcome to Invoqe E-Commerce Backend REST API',
+    version: '1.0.0',
+    documentation: '/api/health',
+  });
 });
 
-// Start Server
-app.listen(PORT, () => {
-  console.log(`[Invoqe API] Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+// Mount Modular API Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/products', productRoutes);
+app.use('/api/categories', categoryRoutes);
+app.use('/api/cart', cartRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/admin', adminRoutes);
+
+// Catch 404 Unmatched Routes
+app.use(notFoundHandler);
+
+// Centralized Error Handler
+app.use(errorHandler);
+
+// Start HTTP Server
+const server = app.listen(PORT, () => {
+  console.log(`[Invoqe API] Server active on port ${PORT} in ${process.env.NODE_ENV || 'development'} mode`);
+});
+
+// Handle unhandled promise rejections
+process.on('unhandledRejection', (err) => {
+  console.error(`[Unhandled Rejection Error]: ${err.message}`);
+  // In production, keep server alive or perform graceful restart
 });
 
 module.exports = app;
-

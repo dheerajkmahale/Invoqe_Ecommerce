@@ -46,3 +46,4 @@ const RatingStars = ({ rating = 0, numReviews, size = 'w-4 h-4', showNumber = tr
 };
 
 export default RatingStars;
+
