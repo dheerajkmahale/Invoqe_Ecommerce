@@ -447,3 +447,4 @@ const seedCatalog = async () => {
 };
 
 seedCatalog();
+

@@ -2,10 +2,18 @@ import api from './api';
 
 export const productService = {
   /**
-   * Get products with query parameters (search, category, price, sort, page)
+   * Get products with query parameters (search, category, brand, minPrice, maxPrice, rating, inStock, sort, page, limit)
    */
   getProducts: async (params = {}) => {
     const response = await api.get('/products', { params });
+    return response.data;
+  },
+
+  /**
+   * Get all distinct brands in product catalog
+   */
+  getBrands: async () => {
+    const response = await api.get('/products/brands');
     return response.data;
   },
 

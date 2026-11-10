@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ShoppingBag,
@@ -12,17 +12,18 @@ import {
   Shield,
   LogOut,
   PackageCheck,
-  UserCheck,
   LogIn,
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useAuth } from '../../context/AuthContext';
+import { categoryService } from '../../services/categoryService';
 import { CATEGORIES } from '../../utils/mockProducts';
 
 const Navbar = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [categories, setCategories] = useState(CATEGORIES);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountDropdownOpen, setAccountDropdownOpen] = useState(false);
 
@@ -30,6 +31,33 @@ const Navbar = () => {
   const { wishlistCount } = useWishlist();
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadCategories = async () => {
+      try {
+        const res = await categoryService.getCategories();
+        if (isMounted && res?.data?.categories?.length > 0) {
+          const mapped = [
+            { id: 'all', slug: 'all', name: 'All Departments' },
+            ...res.data.categories.map((c) => ({
+              id: c.slug,
+              slug: c.slug,
+              name: c.name,
+            })),
+          ];
+          setCategories(mapped);
+        }
+      } catch {
+        // Fallback to static CATEGORIES
+      }
+    };
+
+    loadCategories();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -87,8 +115,8 @@ const Navbar = () => {
                 onChange={(e) => setSelectedCategory(e.target.value)}
                 className="bg-slate-800 text-slate-300 text-xs px-3 py-2.5 border-r border-slate-700 focus:outline-none cursor-pointer"
               >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat.id} value={cat.id} className="bg-slate-900 text-white">
+                {categories.map((cat) => (
+                  <option key={cat.id || cat.slug} value={cat.slug || cat.id} className="bg-slate-900 text-white">
                     {cat.name}
                   </option>
                 ))}
@@ -285,10 +313,10 @@ const Navbar = () => {
             Departments
           </div>
           <div className="grid grid-cols-2 gap-2">
-            {CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <Link
-                key={cat.id}
-                to={`/products${cat.id !== 'all' ? `?category=${cat.id}` : ''}`}
+                key={cat.id || cat.slug}
+                to={`/products${cat.slug && cat.slug !== 'all' ? `?category=${cat.slug}` : ''}`}
                 onClick={() => setMobileMenuOpen(false)}
                 className="px-3 py-2 rounded-lg bg-slate-800/80 text-xs font-medium text-slate-200 hover:bg-indigo-600 hover:text-white transition"
               >

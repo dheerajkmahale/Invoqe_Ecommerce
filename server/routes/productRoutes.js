@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   getProducts,
+  getBrands,
   getProductById,
   getFeaturedProducts,
   getTrendingProducts,
@@ -13,6 +14,7 @@ const { protect, admin } = require('../middleware/authMiddleware');
 
 // Public catalog routes
 router.get('/', getProducts);
+router.get('/brands', getBrands);
 router.get('/featured', getFeaturedProducts);
 router.get('/trending', getTrendingProducts);
 router.get('/:id', getProductById);

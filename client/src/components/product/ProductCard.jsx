@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, ShoppingCart, Check } from 'lucide-react';
+import { Heart, ShoppingCart } from 'lucide-react';
 import RatingStars from '../common/RatingStars';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
@@ -14,8 +14,14 @@ const ProductCard = ({ product }) => {
 
   const id = product._id || product.id;
   const isWishlisted = isInWishlist(id);
-  const discount = calculateDiscount(product.price, product.salePrice);
+
+  // Normalize pricing: in DB, `price` is current selling price, `originalPrice` is higher original price
+  const currentPrice = product.price ?? product.salePrice ?? 0;
+  const originalPrice = product.originalPrice || (product.salePrice ? product.price : 0);
+  const discount = calculateDiscount(originalPrice, currentPrice);
+
   const isOutOfStock = product.stock <= 0;
+  const title = product.name || product.title || 'Product';
 
   const handleAddToCart = (e) => {
     e.preventDefault();
@@ -31,13 +37,13 @@ const ProductCard = ({ product }) => {
   };
 
   return (
-    <div className="group relative bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:border-indigo-100 transition-all duration-300 flex flex-col justify-between overflow-hidden">
+    <div className="group relative bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-xl hover:border-indigo-100 transition-all duration-300 flex flex-col justify-between overflow-hidden">
       {/* Top Media Container */}
       <div className="relative aspect-square w-full overflow-hidden bg-slate-50">
         <Link to={`/product/${id}`} className="block w-full h-full">
           <img
             src={product.thumbnail || product.images?.[0]}
-            alt={product.title}
+            alt={title}
             className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
             loading="lazy"
           />
@@ -62,7 +68,7 @@ const ProductCard = ({ product }) => {
           onClick={handleToggleWishlist}
           title={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
           aria-label="Toggle Wishlist"
-          className={`absolute top-3 right-3 p-2 rounded-xl backdrop-blur-md transition-all z-10 shadow-sm ${
+          className={`absolute top-3 right-3 p-2 rounded-xl backdrop-blur-md transition-all z-10 shadow-xs ${
             isWishlisted
               ? 'bg-rose-50 text-rose-500 hover:bg-rose-100'
               : 'bg-white/90 text-slate-600 hover:text-rose-500 hover:bg-white'
@@ -80,13 +86,13 @@ const ProductCard = ({ product }) => {
             <span className="font-semibold uppercase tracking-wider text-indigo-600">
               {product.brand || 'Invoqe'}
             </span>
-            <span className="capitalize">{product.categoryName || product.category}</span>
+            <span className="capitalize">{product.categoryName || product.categorySlug || product.category}</span>
           </div>
 
           {/* Product Title */}
           <Link to={`/product/${id}`} className="block">
             <h3 className="text-sm sm:text-base font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors line-clamp-2 mb-2 leading-snug">
-              {product.title}
+              {title}
             </h3>
           </Link>
 
@@ -100,12 +106,12 @@ const ProductCard = ({ product }) => {
         <div className="pt-2 border-t border-slate-100 mt-2">
           <div className="flex items-baseline gap-2 mb-3">
             <span className="text-lg sm:text-xl font-bold text-slate-900">
-              {formatCurrency(product.salePrice || product.price)}
+              {formatCurrency(currentPrice)}
             </span>
-            {product.salePrice && product.price > product.salePrice && (
+            {originalPrice > currentPrice && (
               <>
                 <span className="text-xs sm:text-sm text-slate-400 line-through">
-                  {formatCurrency(product.price)}
+                  {formatCurrency(originalPrice)}
                 </span>
                 <span className="text-xs font-semibold text-emerald-600">
                   {discount}% off
@@ -121,7 +127,7 @@ const ProductCard = ({ product }) => {
             className={`w-full py-2.5 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all duration-200 ${
               isOutOfStock
                 ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                : 'bg-slate-900 text-white hover:bg-indigo-600 active:scale-[0.98] shadow-sm hover:shadow-indigo-500/20'
+                : 'bg-slate-900 text-white hover:bg-indigo-600 active:scale-[0.98] shadow-xs hover:shadow-indigo-500/20'
             }`}
           >
             <ShoppingCart className="w-4 h-4" />
@@ -134,4 +140,3 @@ const ProductCard = ({ product }) => {
 };
 
 export default ProductCard;
-

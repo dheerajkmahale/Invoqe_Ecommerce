@@ -8,60 +8,103 @@ const Category = require('../models/Category');
  */
 const getProducts = async (req, res, next) => {
   try {
-    const page = parseInt(req.query.page, 10) || 1;
-    const limit = parseInt(req.query.limit, 10) || 12;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 12));
     const skip = (page - 1) * limit;
 
-    const query = {};
+    const andConditions = [];
 
-    // 1. Text keyword search
-    if (req.query.search) {
-      const searchRegex = new RegExp(req.query.search.trim(), 'i');
-      query.$or = [
-        { name: searchRegex },
-        { brand: searchRegex },
-        { description: searchRegex },
-        { categoryName: searchRegex },
-      ];
+    // 1. Flexible Multi-Word Keyword Search (checks name, brand, description, and categoryName)
+    if (req.query.search && req.query.search.trim()) {
+      const cleanSearch = req.query.search.trim();
+      const escapedFull = cleanSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const fullRegex = new RegExp(escapedFull, 'i');
+
+      const terms = cleanSearch
+        .split(/\s+/)
+        .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .filter((t) => t.length > 2); // Filter out tiny words
+
+      const termConditions = terms.map((term) => {
+        const regex = new RegExp(term, 'i');
+        return {
+          $or: [
+            { name: regex },
+            { brand: regex },
+            { description: regex },
+            { categoryName: regex },
+          ],
+        };
+      });
+
+      andConditions.push({
+        $or: [
+          { name: fullRegex },
+          { brand: fullRegex },
+          { description: fullRegex },
+          { categoryName: fullRegex },
+          ...termConditions,
+        ],
+      });
     }
 
-    // 2. Category filter (supports either slug or category ID)
+    // 2. Category filter (supports either slug or ObjectId)
     if (req.query.category && req.query.category !== 'all') {
-      query.$or = [
-        { categorySlug: req.query.category.toLowerCase() },
-        ...(req.query.category.match(/^[0-9a-fA-F]{24}$/)
-          ? [{ category: req.query.category }]
-          : []),
-      ];
+      const catVal = req.query.category.trim();
+      if (catVal.match(/^[0-9a-fA-F]{24}$/)) {
+        andConditions.push({
+          $or: [{ categorySlug: catVal.toLowerCase() }, { category: catVal }],
+        });
+      } else {
+        andConditions.push({ categorySlug: catVal.toLowerCase() });
+      }
     }
 
-    // 3. Brand filter
-    if (req.query.brand) {
-      query.brand = new RegExp(`^${req.query.brand.trim()}$`, 'i');
+    // 3. Brand filter (supports single brand or comma-separated list of brands)
+    if (req.query.brand && req.query.brand !== 'all') {
+      const brands = req.query.brand
+        .split(',')
+        .map((b) => b.trim())
+        .filter(Boolean)
+        .map((b) => new RegExp(`^${b}$`, 'i'));
+
+      if (brands.length > 0) {
+        andConditions.push({ brand: { $in: brands } });
+      }
     }
 
     // 4. Price range filter
     if (req.query.minPrice !== undefined || req.query.maxPrice !== undefined) {
-      query.price = {};
-      if (req.query.minPrice !== undefined) {
-        query.price.$gte = Number(req.query.minPrice);
+      const priceCondition = {};
+      if (req.query.minPrice !== undefined && req.query.minPrice !== '') {
+        const minP = Number(req.query.minPrice);
+        if (!isNaN(minP)) priceCondition.$gte = minP;
       }
-      if (req.query.maxPrice !== undefined) {
-        query.price.$lte = Number(req.query.maxPrice);
+      if (req.query.maxPrice !== undefined && req.query.maxPrice !== '') {
+        const maxP = Number(req.query.maxPrice);
+        if (!isNaN(maxP)) priceCondition.$lte = maxP;
+      }
+      if (Object.keys(priceCondition).length > 0) {
+        andConditions.push({ price: priceCondition });
       }
     }
 
     // 5. Minimum customer rating filter
     if (req.query.rating) {
-      query.rating = { $gte: Number(req.query.rating) };
+      const minRating = Number(req.query.rating);
+      if (!isNaN(minRating) && minRating > 0) {
+        andConditions.push({ rating: { $gte: minRating } });
+      }
     }
 
-    // 6. In-stock filter
+    // 6. In-stock availability filter
     if (req.query.inStock === 'true' || req.query.inStock === true) {
-      query.stock = { $gt: 0 };
+      andConditions.push({ stock: { $gt: 0 } });
     }
 
-    // Sorting
+    const query = andConditions.length > 0 ? { $and: andConditions } : {};
+
+    // Sorting options
     let sortOptions = { createdAt: -1 };
     if (req.query.sort) {
       switch (req.query.sort) {
@@ -77,7 +120,7 @@ const getProducts = async (req, res, next) => {
           sortOptions = { rating: -1, numReviews: -1 };
           break;
         case 'popular':
-          sortOptions = { numReviews: -1 };
+          sortOptions = { numReviews: -1, rating: -1 };
           break;
         case 'newest':
           sortOptions = { createdAt: -1 };
@@ -87,21 +130,45 @@ const getProducts = async (req, res, next) => {
       }
     }
 
-    const total = await Product.countDocuments(query);
-    const products = await Product.find(query)
-      .populate('category', 'name slug')
-      .sort(sortOptions)
-      .skip(skip)
-      .limit(limit);
+    const [total, products, distinctBrands] = await Promise.all([
+      Product.countDocuments(query),
+      Product.find(query)
+        .populate('category', 'name slug')
+        .sort(sortOptions)
+        .skip(skip)
+        .limit(limit),
+      Product.distinct('brand'),
+    ]);
 
     res.status(200).json({
       status: 'success',
       total,
       page,
       pages: Math.ceil(total / limit) || 1,
+      limit,
       count: products.length,
+      availableBrands: distinctBrands.filter(Boolean).sort(),
       data: {
         products,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @desc    Get all distinct product brands in catalog
+ * @route   GET /api/products/brands
+ * @access  Public
+ */
+const getBrands = async (req, res, next) => {
+  try {
+    const brands = await Product.distinct('brand');
+    res.status(200).json({
+      status: 'success',
+      data: {
+        brands: brands.filter(Boolean).sort(),
       },
     });
   } catch (error) {
@@ -342,6 +409,7 @@ const deleteProduct = async (req, res, next) => {
 
 module.exports = {
   getProducts,
+  getBrands,
   getProductById,
   getFeaturedProducts,
   getTrendingProducts,

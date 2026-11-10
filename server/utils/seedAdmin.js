@@ -56,3 +56,4 @@ const seedAdmin = async () => {
 };
 
 seedAdmin();
+
