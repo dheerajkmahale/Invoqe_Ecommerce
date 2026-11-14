@@ -1,23 +1,30 @@
 const express = require('express');
 const router = express.Router();
+const {
+  createOrder,
+  getMyOrders,
+  getOrderById,
+  cancelOrder,
+  updateOrderToPaid,
+  getAllOrders,
+  updateOrderStatus,
+} = require('../controllers/orderController');
+const { protect, admin } = require('../middleware/authMiddleware');
 
-/**
- * @route   GET /api/orders
- * @desc    Orders & Checkout module root endpoint
- * @access  Private
- */
-router.get('/', (req, res) => {
-  res.status(200).json({
-    status: 'success',
-    module: 'Order Processing & Tracking API',
-    endpoints: {
-      createOrder: 'POST /api/orders',
-      getMyOrders: 'GET /api/orders/my-orders',
-      getOrderById: 'GET /api/orders/:id',
-      payOrder: 'PUT /api/orders/:id/pay',
-    },
-  });
-});
+// All order endpoints require user authentication
+router.use(protect);
+
+router.route('/')
+  .post(createOrder)
+  .get(admin, getAllOrders);
+
+router.get('/my-orders', getMyOrders);
+
+router.route('/:id')
+  .get(getOrderById);
+
+router.put('/:id/cancel', cancelOrder);
+router.put('/:id/pay', updateOrderToPaid);
+router.put('/:id/status', admin, updateOrderStatus);
 
 module.exports = router;
-

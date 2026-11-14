@@ -23,3 +23,4 @@ router.post('/sync', syncWishlist);
 router.delete('/:productId', removeFromWishlist);
 
 module.exports = router;
+

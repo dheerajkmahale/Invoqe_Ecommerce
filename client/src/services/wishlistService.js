@@ -49,3 +49,4 @@ export const wishlistService = {
     return res.data;
   },
 };
+
