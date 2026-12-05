@@ -11,6 +11,7 @@ const reviewSchema = new mongoose.Schema(
     userName: {
       type: String,
       required: true,
+      trim: true,
     },
     product: {
       type: mongoose.Schema.Types.ObjectId,
@@ -30,15 +31,33 @@ const reviewSchema = new mongoose.Schema(
       trim: true,
       maxlength: [1000, 'Review comment cannot exceed 1000 characters'],
     },
+    isVerifiedPurchase: {
+      type: Boolean,
+      default: false,
+    },
+    // Bonus feature: Helpfulness voting metadata (kept separate from core rating logic)
+    helpfulVotes: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
+    helpfulCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
   },
   {
     timestamps: true,
   }
 );
 
-// One verified review per user per product
+// One review per user per product
 reviewSchema.index({ product: 1, user: 1 }, { unique: true });
+reviewSchema.index({ product: 1, createdAt: -1 });
+reviewSchema.index({ product: 1, rating: -1 });
+reviewSchema.index({ product: 1, helpfulCount: -1 });
 
 const Review = mongoose.model('Review', reviewSchema);
 module.exports = Review;
-

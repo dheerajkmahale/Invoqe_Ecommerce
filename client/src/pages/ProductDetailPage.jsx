@@ -7,13 +7,13 @@ import {
   Truck,
   ShieldCheck,
   RefreshCw,
-  Star,
   Check,
   ChevronRight,
   Share2,
 } from 'lucide-react';
 import RatingStars from '../components/common/RatingStars';
 import ProductCard from '../components/product/ProductCard';
+import ProductReviews from '../components/product/ProductReviews';
 import EmptyState from '../components/common/EmptyState';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
@@ -120,9 +120,25 @@ const ProductDetailPage = () => {
 
   const prodId = product._id || product.id;
   const isWishlisted = isInWishlist(prodId);
-  const discount = calculateDiscount(product.price, product.salePrice);
+  const discount = calculateDiscount(
+    product.originalPrice || product.price,
+    product.salePrice || product.price
+  );
   const isOutOfStock = product.stock <= 0;
   const maxStock = product.stock || 10;
+
+  const handleReviewStatsUpdated = (stats) => {
+    if (!stats) return;
+    setProduct((prev) =>
+      prev
+        ? {
+            ...prev,
+            rating: stats.rating,
+            numReviews: stats.numReviews,
+          }
+        : prev
+    );
+  };
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
@@ -242,11 +258,13 @@ const ProductDetailPage = () => {
 
                 {/* Rating */}
                 <div className="flex items-center gap-4 mb-6">
-                  <RatingStars
-                    rating={product.rating}
-                    numReviews={product.numReviews}
-                    size="w-4 h-4"
-                  />
+                  <a href="#customer-reviews" className="hover:opacity-80 transition">
+                    <RatingStars
+                      rating={product.rating}
+                      numReviews={product.numReviews}
+                      size="w-4 h-4"
+                    />
+                  </a>
                   <span className="text-slate-300">|</span>
                   <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
                     <Check className="w-3.5 h-3.5" /> Verified Purchase Guarantee
@@ -402,6 +420,12 @@ const ProductDetailPage = () => {
             </div>
           </div>
         </div>
+
+        {/* Customer Ratings & Reviews Section */}
+        <ProductReviews
+          productId={prodId}
+          onStatsUpdated={handleReviewStatsUpdated}
+        />
 
         {/* Related Products Grid */}
         {relatedProducts.length > 0 && (
