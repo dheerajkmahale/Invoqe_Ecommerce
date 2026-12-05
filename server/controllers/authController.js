@@ -10,9 +10,16 @@ const registerUser = async (req, res, next) => {
   try {
     const { name, email, password, phone } = req.body;
 
-    if (!name || !email || !password) {
+    if (
+      typeof name !== 'string' ||
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !name.trim() ||
+      !email.trim() ||
+      !password
+    ) {
       res.status(400);
-      throw new Error('Please provide name, email, and password');
+      throw new Error('Please provide valid name, email, and password');
     }
 
     if (password.length < 6) {
@@ -32,7 +39,7 @@ const registerUser = async (req, res, next) => {
       name: name.trim(),
       email: email.toLowerCase().trim(),
       password,
-      phone: phone ? phone.trim() : '',
+      phone: typeof phone === 'string' ? phone.trim() : '',
       role: 'customer',
     });
 
@@ -51,7 +58,12 @@ const loginUser = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !email.trim() ||
+      !password
+    ) {
       res.status(400);
       throw new Error('Please provide both email and password');
     }
@@ -136,17 +148,23 @@ const updateProfile = async (req, res, next) => {
       throw new Error('User not found');
     }
 
-    user.name = req.body.name ? req.body.name.trim() : user.name;
-    user.phone = req.body.phone !== undefined ? req.body.phone.trim() : user.phone;
-    user.avatar = req.body.avatar || user.avatar;
+    if (typeof req.body.name === 'string' && req.body.name.trim()) {
+      user.name = req.body.name.trim();
+    }
+    if (typeof req.body.phone === 'string') {
+      user.phone = req.body.phone.trim();
+    }
+    if (typeof req.body.avatar === 'string' && req.body.avatar.trim()) {
+      user.avatar = req.body.avatar.trim();
+    }
 
-    if (req.body.address) {
+    if (req.body.address && typeof req.body.address === 'object') {
       user.address = {
-        street: req.body.address.street ?? user.address?.street ?? '',
-        city: req.body.address.city ?? user.address?.city ?? '',
-        state: req.body.address.state ?? user.address?.state ?? '',
-        pincode: req.body.address.pincode ?? user.address?.pincode ?? '',
-        country: req.body.address.country ?? user.address?.country ?? 'India',
+        street: typeof req.body.address.street === 'string' ? req.body.address.street : user.address?.street ?? '',
+        city: typeof req.body.address.city === 'string' ? req.body.address.city : user.address?.city ?? '',
+        state: typeof req.body.address.state === 'string' ? req.body.address.state : user.address?.state ?? '',
+        pincode: typeof req.body.address.pincode === 'string' ? req.body.address.pincode : user.address?.pincode ?? '',
+        country: typeof req.body.address.country === 'string' ? req.body.address.country : user.address?.country ?? 'India',
       };
     }
 
@@ -181,7 +199,12 @@ const changePassword = async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
 
-    if (!currentPassword || !newPassword) {
+    if (
+      typeof currentPassword !== 'string' ||
+      typeof newPassword !== 'string' ||
+      !currentPassword ||
+      !newPassword
+    ) {
       res.status(400);
       throw new Error('Please provide current password and new password');
     }

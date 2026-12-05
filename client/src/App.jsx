@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { WishlistProvider } from './context/WishlistContext';
@@ -33,6 +34,33 @@ function App() {
       <AuthProvider>
         <CartProvider>
           <WishlistProvider>
+            <Toaster
+              position="top-right"
+              toastOptions={{
+                duration: 3000,
+                style: {
+                  background: '#0f172a',
+                  color: '#f8fafc',
+                  borderRadius: '1rem',
+                  padding: '12px 16px',
+                  fontSize: '13px',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3)',
+                },
+                success: {
+                  iconTheme: {
+                    primary: '#6366f1',
+                    secondary: '#ffffff',
+                  },
+                },
+                error: {
+                  iconTheme: {
+                    primary: '#ef4444',
+                    secondary: '#ffffff',
+                  },
+                },
+              }}
+            />
             <Routes>
               {/* Public & Customer Layout */}
               <Route path="/" element={<MainLayout />}>

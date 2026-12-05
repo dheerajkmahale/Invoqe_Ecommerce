@@ -33,8 +33,13 @@ api.interceptors.response.use(
       error.message ||
       'An unexpected network error occurred';
 
-    // If 401 Unauthorized occurs on protected call, clear local storage
-    if (error.response?.status === 401 && !error.config.url.includes('/login')) {
+    // If 401 Unauthorized occurs on protected call (excluding password checks), clear local storage
+    const reqUrl = error.config?.url || '';
+    if (
+      error.response?.status === 401 &&
+      !reqUrl.includes('/login') &&
+      !reqUrl.includes('/change-password')
+    ) {
       localStorage.removeItem('invoqe_token');
       localStorage.removeItem('invoqe_user');
     }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -6,6 +6,12 @@ import toast from 'react-hot-toast';
 const AdminRoute = ({ children }) => {
   const { isAuthenticated, isAdmin, loading } = useAuth();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!loading && isAuthenticated && !isAdmin) {
+      toast.error('Access denied: Administrator privileges required');
+    }
+  }, [loading, isAuthenticated, isAdmin]);
 
   if (loading) {
     return (
@@ -20,7 +26,6 @@ const AdminRoute = ({ children }) => {
   }
 
   if (!isAdmin) {
-    toast.error('Access denied: Administrator privileges required');
     return <Navigate to="/" replace />;
   }
 
@@ -28,4 +33,3 @@ const AdminRoute = ({ children }) => {
 };
 
 export default AdminRoute;
-

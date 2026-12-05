@@ -61,12 +61,12 @@ const getProducts = async (req, res, next) => {
     }
 
     // 3. Brand filter (supports single brand or comma-separated list of brands)
-    if (req.query.brand && req.query.brand !== 'all') {
+    if (req.query.brand && typeof req.query.brand === 'string' && req.query.brand !== 'all') {
       const brands = req.query.brand
         .split(',')
         .map((b) => b.trim())
         .filter(Boolean)
-        .map((b) => new RegExp(`^${b}$`, 'i'));
+        .map((b) => new RegExp(`^${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'));
 
       if (brands.length > 0) {
         andConditions.push({ brand: { $in: brands } });

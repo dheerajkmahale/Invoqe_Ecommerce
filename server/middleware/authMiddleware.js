@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { getJwtSecret } = require('../utils/generateToken');
 
 /**
  * Protect middleware: Verifies JWT token from Authorization header or HTTP-only cookie
@@ -25,7 +26,7 @@ const protect = async (req, res, next) => {
   }
 
   try {
-    const secret = process.env.JWT_SECRET || 'invoqe_ecommerce_jwt_secret_internship_2026_super_secure_key';
+    const secret = getJwtSecret();
     const decoded = jwt.verify(token, secret);
 
     // Fetch user from MongoDB excluding password

@@ -465,11 +465,9 @@ const runTests = async () => {
     console.log(`\n========================================`);
     console.log(`PHASE 10 TEST RESULTS: ${passed} PASSED, ${failed} FAILED`);
     console.log(`========================================\n`);
-
-    process.exit(failed > 0 ? 1 : 0);
   } catch (err) {
     console.error('Fatal test error:', err);
-    process.exit(1);
+    failed++;
   } finally {
     // Cleanup temporary test product
     if (createdProductId) {
@@ -493,6 +491,8 @@ const runTests = async () => {
     }
     if (server) server.close();
   }
+
+  process.exit(failed > 0 ? 1 : 0);
 };
 
 server = app.listen(PORT, async () => {

@@ -27,15 +27,31 @@ const createOrder = async (req, res, next) => {
     } = req.body;
 
     // 1. Validate shipping address
-    if (!shippingAddress) {
+    if (!shippingAddress || typeof shippingAddress !== 'object') {
       res.status(400);
       throw new Error('Please provide shipping address');
     }
 
     const { fullName, phone, address, city, state, pincode } = shippingAddress;
-    if (!fullName || !phone || !address || !city || !state || !pincode) {
+    if (
+      typeof fullName !== 'string' || !fullName.trim() ||
+      typeof phone !== 'string' || !phone.trim() ||
+      typeof address !== 'string' || !address.trim() ||
+      typeof city !== 'string' || !city.trim() ||
+      typeof state !== 'string' || !state.trim() ||
+      typeof pincode !== 'string' || !pincode.trim()
+    ) {
       res.status(400);
       throw new Error('All shipping address fields (Name, Phone, Address, City, State, PIN Code) are required');
+    }
+
+    // Validate payment method before any inventory mutation
+    const validPaymentMethods = ['card', 'cod', 'razorpay', 'upi'];
+    const normalizedPaymentMethod =
+      typeof paymentMethod === 'string' ? paymentMethod.trim().toLowerCase() : '';
+    if (!validPaymentMethods.includes(normalizedPaymentMethod)) {
+      res.status(400);
+      throw new Error(`Invalid payment method. Must be one of: ${validPaymentMethods.join(', ')}`);
     }
 
     // 2. Resolve items to order (from body or user's MongoDB cart)
@@ -50,17 +66,15 @@ const createOrder = async (req, res, next) => {
       }
     }
 
-    if (!rawItems || rawItems.length === 0) {
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
       res.status(400);
       throw new Error('No items in order. Please add products to cart before checkout.');
     }
 
-    // 3. Validate products, inventory stock, and snapshot live prices
-    const validatedItems = [];
-    let itemsPrice = 0;
-
+    // Merge duplicate productIds in orderItems so cumulative quantity is checked against stock
+    const mergedQuantities = new Map();
     for (const item of rawItems) {
-      const prodId = item.productId || item.product?._id || item.product;
+      const prodId = (item.productId || item.product?._id || item.product || '').toString();
       const qty = parseInt(item.quantity, 10);
 
       if (!prodId || isNaN(qty) || qty <= 0) {
@@ -68,6 +82,14 @@ const createOrder = async (req, res, next) => {
         throw new Error('Invalid product or quantity specified');
       }
 
+      mergedQuantities.set(prodId, (mergedQuantities.get(prodId) || 0) + qty);
+    }
+
+    // 3. Validate products, inventory stock, and snapshot live prices
+    const validatedItems = [];
+    let itemsPrice = 0;
+
+    for (const [prodId, qty] of mergedQuantities.entries()) {
       const product = await Product.findById(prodId);
       if (!product) {
         res.status(404);
@@ -95,7 +117,7 @@ const createOrder = async (req, res, next) => {
 
     // 4. Calculate Discounts & Shipping Fee
     let discountPrice = 0;
-    const cleanCoupon = (couponCode || '').trim().toUpperCase();
+    const cleanCoupon = typeof couponCode === 'string' ? couponCode.trim().toUpperCase() : '';
     if (cleanCoupon === 'INVOQE10') {
       discountPrice = Math.round((itemsPrice * 10) / 100);
     } else if (cleanCoupon === 'FESTIVE20' && itemsPrice > 5000) {
@@ -106,67 +128,96 @@ const createOrder = async (req, res, next) => {
     const shippingPrice = priceAfterDiscount > 999 ? 0 : 99;
     const totalPrice = priceAfterDiscount + shippingPrice;
 
-    // 5. Decrement inventory stock atomically
-    for (const item of validatedItems) {
-      await Product.findByIdAndUpdate(item.product, {
-        $inc: { stock: -item.quantity },
+    // 5. Conditionally decrement inventory stock atomically with rollback protection
+    const decrementedItems = [];
+    try {
+      for (const item of validatedItems) {
+        const updatedProduct = await Product.findOneAndUpdate(
+          { _id: item.product, stock: { $gte: item.quantity } },
+          { $inc: { stock: -item.quantity } },
+          { new: true }
+        );
+
+        if (!updatedProduct) {
+          res.status(400);
+          throw new Error(
+            `Insufficient stock for "${item.name}". Please review your cart and try again.`
+          );
+        }
+
+        decrementedItems.push(item);
+      }
+
+      // 6. Setup initial payment and order status
+      const isCOD = normalizedPaymentMethod === 'cod';
+      const isPaid =
+        !isCOD &&
+        (Boolean(paymentResult?.id) ||
+          normalizedPaymentMethod === 'card' ||
+          normalizedPaymentMethod === 'upi');
+      const paymentStatus = isPaid ? 'completed' : 'pending';
+      const initialOrderStatus = isCOD ? 'confirmed' : 'processing';
+
+      const order = new Order({
+        user: req.user._id,
+        items: validatedItems,
+        shippingAddress: {
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+          city: city.trim(),
+          state: state.trim(),
+          pincode: pincode.trim(),
+          country:
+            typeof shippingAddress.country === 'string' && shippingAddress.country.trim()
+              ? shippingAddress.country.trim()
+              : 'India',
+        },
+        paymentMethod: normalizedPaymentMethod,
+        paymentStatus,
+        paymentResult: isPaid
+          ? {
+              id: paymentResult?.id || `PAY-${Date.now()}`,
+              status: 'COMPLETED',
+              update_time: new Date().toISOString(),
+              email_address: req.user.email,
+            }
+          : undefined,
+        orderStatus: initialOrderStatus,
+        itemsPrice,
+        discountPrice,
+        shippingPrice,
+        totalPrice,
+        isPaid,
+        paidAt: isPaid ? new Date() : undefined,
+        isDelivered: false,
+        trackingNumber: generateTrackingNumber(),
       });
+
+      const savedOrder = await order.save();
+
+      // 7. Clear user's shopping cart after successful order creation
+      await Cart.findOneAndUpdate(
+        { user: req.user._id },
+        { items: [], totalPrice: 0 }
+      );
+
+      res.status(201).json({
+        status: 'success',
+        message: 'Order created successfully',
+        data: {
+          order: savedOrder,
+        },
+      });
+    } catch (innerError) {
+      // Roll back any inventory decrements if a later item or order.save() failed
+      for (const decItem of decrementedItems) {
+        await Product.findByIdAndUpdate(decItem.product, {
+          $inc: { stock: decItem.quantity },
+        });
+      }
+      throw innerError;
     }
-
-    // 6. Setup initial payment and order status
-    const isCOD = paymentMethod.toLowerCase() === 'cod';
-    const isPaid = !isCOD && (Boolean(paymentResult?.id) || paymentMethod === 'card' || paymentMethod === 'upi');
-    const paymentStatus = isPaid ? 'completed' : 'pending';
-    const initialOrderStatus = isCOD ? 'confirmed' : isPaid ? 'processing' : 'processing';
-
-    const order = new Order({
-      user: req.user._id,
-      items: validatedItems,
-      shippingAddress: {
-        fullName,
-        phone,
-        address,
-        city,
-        state,
-        pincode,
-        country: shippingAddress.country || 'India',
-      },
-      paymentMethod: paymentMethod.toLowerCase(),
-      paymentStatus,
-      paymentResult: isPaid
-        ? {
-            id: paymentResult?.id || `PAY-${Date.now()}`,
-            status: 'COMPLETED',
-            update_time: new Date().toISOString(),
-            email_address: req.user.email,
-          }
-        : undefined,
-      orderStatus: initialOrderStatus,
-      itemsPrice,
-      discountPrice,
-      shippingPrice,
-      totalPrice,
-      isPaid,
-      paidAt: isPaid ? new Date() : undefined,
-      isDelivered: false,
-      trackingNumber: generateTrackingNumber(),
-    });
-
-    const savedOrder = await order.save();
-
-    // 7. Clear user's shopping cart after successful order creation
-    await Cart.findOneAndUpdate(
-      { user: req.user._id },
-      { items: [], totalPrice: 0 }
-    );
-
-    res.status(201).json({
-      status: 'success',
-      message: 'Order created successfully',
-      data: {
-        order: savedOrder,
-      },
-    });
   } catch (error) {
     next(error);
   }
@@ -279,15 +330,24 @@ const cancelOrder = async (req, res, next) => {
       throw new Error(`Cannot cancel order once it is ${order.orderStatus}. Please initiate a return instead.`);
     }
 
+    // Atomically transition status before restoring stock to prevent double-restoration races
+    const updatedOrder = await Order.findOneAndUpdate(
+      { _id: order._id, orderStatus: { $in: ['processing', 'confirmed'] } },
+      { orderStatus: 'cancelled' },
+      { new: true }
+    );
+
+    if (!updatedOrder) {
+      res.status(400);
+      throw new Error('Order cannot be cancelled or was already cancelled');
+    }
+
     // Restore stock for all order items
-    for (const item of order.items) {
+    for (const item of updatedOrder.items) {
       await Product.findByIdAndUpdate(item.product, {
         $inc: { stock: item.quantity },
       });
     }
-
-    order.orderStatus = 'cancelled';
-    const updatedOrder = await order.save();
 
     res.status(200).json({
       status: 'success',
@@ -426,12 +486,31 @@ const updateOrderStatus = async (req, res, next) => {
       }
     }
 
-    // If changing from cancelled back to active, re-check and decrement stock
+    // If changing from cancelled back to active, conditionally decrement stock with rollback
     if (previousStatus === 'cancelled' && newStatus !== 'cancelled') {
-      for (const item of order.items) {
-        await Product.findByIdAndUpdate(item.product, {
-          $inc: { stock: -item.quantity },
-        });
+      const reDecremented = [];
+      try {
+        for (const item of order.items) {
+          const updatedProd = await Product.findOneAndUpdate(
+            { _id: item.product, stock: { $gte: item.quantity } },
+            { $inc: { stock: -item.quantity } },
+            { new: true }
+          );
+          if (!updatedProd) {
+            res.status(400);
+            throw new Error(
+              `Cannot reactivate order: insufficient stock remaining for "${item.name}"`
+            );
+          }
+          reDecremented.push(item);
+        }
+      } catch (err) {
+        for (const rolledBack of reDecremented) {
+          await Product.findByIdAndUpdate(rolledBack.product, {
+            $inc: { stock: rolledBack.quantity },
+          });
+        }
+        throw err;
       }
     }
 

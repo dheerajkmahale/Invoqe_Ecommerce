@@ -1,15 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ShieldCheck,
   CheckCircle2,
   ArrowLeft,
   CreditCard,
   Truck,
-  Tag,
   Loader2,
   PackageCheck,
-  Clock,
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -21,7 +19,8 @@ import toast from 'react-hot-toast';
 const CheckoutPage = () => {
   const { user } = useAuth();
   const { cartItems, cartTotal, clearCart } = useCart();
-  const navigate = useNavigate();
+  const location = useLocation();
+  const initialCoupon = (location.state?.couponCode || '').trim().toUpperCase();
 
   const [formData, setFormData] = useState({
     fullName: user?.name || '',
@@ -30,13 +29,21 @@ const CheckoutPage = () => {
     address: user?.address?.street || '',
     city: user?.address?.city || '',
     state: user?.address?.state || '',
-    pincode: user?.address?.postalCode || '',
+    pincode: user?.address?.pincode || user?.address?.postalCode || '',
     paymentMethod: 'card',
   });
 
-  const [couponCode, setCouponCode] = useState('');
-  const [discountPercent, setDiscountPercent] = useState(0);
-  const [appliedCode, setAppliedCode] = useState('');
+  const [couponCode, setCouponCode] = useState(initialCoupon);
+  const [discountPercent, setDiscountPercent] = useState(() => {
+    if (initialCoupon === 'INVOQE10') return 10;
+    if (initialCoupon === 'FESTIVE20' && cartTotal > 5000) return 20;
+    return 0;
+  });
+  const [appliedCode, setAppliedCode] = useState(() => {
+    if (initialCoupon === 'INVOQE10') return 'INVOQE10';
+    if (initialCoupon === 'FESTIVE20' && cartTotal > 5000) return 'FESTIVE20';
+    return '';
+  });
   const [submitting, setSubmitting] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
@@ -52,7 +59,7 @@ const CheckoutPage = () => {
         address: prev.address || user.address?.street || '',
         city: prev.city || user.address?.city || '',
         state: prev.state || user.address?.state || '',
-        pincode: prev.pincode || user.address?.postalCode || '',
+        pincode: prev.pincode || user.address?.pincode || user.address?.postalCode || '',
       }));
     }
   }, [user]);

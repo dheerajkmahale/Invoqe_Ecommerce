@@ -299,7 +299,7 @@ const CartPage = () => {
               <button
                 onClick={() => {
                   toast.success('Proceeding to Checkout...');
-                  navigate('/checkout');
+                  navigate('/checkout', { state: { couponCode: appliedCode } });
                 }}
                 className="w-full py-3.5 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 transition active:scale-95"
               >

@@ -1,13 +1,27 @@
 const jwt = require('jsonwebtoken');
 
 /**
+ * Resolves the JWT signing/verification secret.
+ * In production, JWT_SECRET must be explicitly configured.
+ */
+const getJwtSecret = () => {
+  if (process.env.JWT_SECRET && process.env.JWT_SECRET.trim()) {
+    return process.env.JWT_SECRET;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET environment variable must be configured in production');
+  }
+  return 'invoqe_ecommerce_jwt_secret_dev_only_fallback_key';
+};
+
+/**
  * Generates a signed JSON Web Token (JWT)
  * @param {string} id - User ID
  * @param {string} role - User role ('customer' | 'admin')
  * @returns {string} Signed JWT token
  */
 const generateToken = (id, role = 'customer') => {
-  const secret = process.env.JWT_SECRET || 'invoqe_ecommerce_jwt_secret_internship_2026_super_secure_key';
+  const secret = getJwtSecret();
   const expiresIn = process.env.JWT_EXPIRE || '7d';
 
   return jwt.sign({ id, role }, secret, {
@@ -56,4 +70,4 @@ const sendTokenResponse = (user, statusCode, res, message = 'Success') => {
     });
 };
 
-module.exports = { generateToken, sendTokenResponse };
+module.exports = { getJwtSecret, generateToken, sendTokenResponse };
