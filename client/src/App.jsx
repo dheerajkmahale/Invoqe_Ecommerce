@@ -18,6 +18,14 @@ import ProfilePage from './pages/ProfilePage';
 import NotFoundPage from './pages/NotFoundPage';
 
 import ProtectedRoute from './components/common/ProtectedRoute';
+import AdminRoute from './components/common/AdminRoute';
+
+import AdminLayout from './admin/AdminLayout';
+import AdminDashboardPage from './admin/AdminDashboardPage';
+import AdminProductsPage from './admin/AdminProductsPage';
+import AdminCategoriesPage from './admin/AdminCategoriesPage';
+import AdminOrdersPage from './admin/AdminOrdersPage';
+import AdminCustomersPage from './admin/AdminCustomersPage';
 
 function App() {
   return (
@@ -64,6 +72,22 @@ function App() {
 
                 {/* 404 Route */}
                 <Route path="*" element={<NotFoundPage />} />
+              </Route>
+
+              {/* Protected Admin Console Routes */}
+              <Route
+                path="/admin"
+                element={
+                  <AdminRoute>
+                    <AdminLayout />
+                  </AdminRoute>
+                }
+              >
+                <Route index element={<AdminDashboardPage />} />
+                <Route path="products" element={<AdminProductsPage />} />
+                <Route path="categories" element={<AdminCategoriesPage />} />
+                <Route path="orders" element={<AdminOrdersPage />} />
+                <Route path="customers" element={<AdminCustomersPage />} />
               </Route>
             </Routes>
           </WishlistProvider>

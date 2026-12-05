@@ -368,6 +368,23 @@ const updateProduct = async (req, res, next) => {
       }
     });
 
+    // Keep category reference, slug, and name synchronized if category changed
+    if (req.body.category) {
+      const catDoc = await Category.findById(req.body.category);
+      if (catDoc) {
+        product.category = catDoc._id;
+        product.categorySlug = catDoc.slug;
+        product.categoryName = catDoc.name;
+      }
+    } else if (req.body.categorySlug) {
+      const catDoc = await Category.findOne({ slug: req.body.categorySlug.toLowerCase() });
+      if (catDoc) {
+        product.category = catDoc._id;
+        product.categorySlug = catDoc.slug;
+        product.categoryName = catDoc.name;
+      }
+    }
+
     const updatedProduct = await product.save();
 
     res.status(200).json({
