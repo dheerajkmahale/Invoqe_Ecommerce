@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -30,6 +31,9 @@ const adminRoutes = require('./routes/adminRoutes');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Trust first proxy (required for accurate client IP in rate-limiting behind Render/Railway/Nginx)
+app.set('trust proxy', 1);
+
 // Initialize MongoDB connection
 connectDB();
 
@@ -42,17 +46,24 @@ if (process.env.NODE_ENV === 'development') {
 }
 
 // Cross-Origin Resource Sharing (CORS)
-const allowedOrigins = [
-  process.env.CLIENT_URL || 'http://localhost:5173',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-];
+const configuredOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const devOrigins =
+  process.env.NODE_ENV !== 'production'
+    ? ['http://localhost:5173', 'http://127.0.0.1:5173']
+    : [];
+
+const allowedOrigins = Array.from(new Set([...configuredOrigins, ...devOrigins]));
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, postman)
-      if (!origin || allowedOrigins.includes(origin)) {
+      const normalizedOrigin = origin ? origin.replace(/\/+$/, '') : '';
+      // Allow requests with no origin (curl, Postman, server-to-server health checks)
+      if (!origin || allowedOrigins.includes(normalizedOrigin)) {
         callback(null, true);
       } else {
         callback(new Error(`Origin ${origin} not allowed by CORS`));
@@ -83,10 +94,21 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 
 // Health Check Endpoint
+const DB_STATES = {
+  0: 'disconnected',
+  1: 'connected',
+  2: 'connecting',
+  3: 'disconnecting',
+};
+
 app.get('/api/health', (req, res) => {
+  const dbState = DB_STATES[mongoose.connection.readyState] || 'unknown';
   res.status(200).json({
     status: 'success',
     message: 'Invoqe E-Commerce API is running smoothly',
+    environment: process.env.NODE_ENV || 'development',
+    database: dbState,
+    uptimeSeconds: Math.round(process.uptime()),
   });
 });
 
