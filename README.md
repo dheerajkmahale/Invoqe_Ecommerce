@@ -1,71 +1,78 @@
-# Invoqe E-Commerce Platform (`Invoqe_Ecommerce`)
+# Invoqe — Full-Stack MERN E-Commerce Platform
 
-A full-stack **MERN E-Commerce Web Application** inspired by Amazon and Flipkart, engineered with JavaScript (ES6+), React, Tailwind CSS, Express.js, and MongoDB. Built as a production-oriented flagship project for the **Invoqe Full Stack Development Internship** and **2027 Campus Placement** evaluations.
-
-> **Live Deployment**: `[Add deployed Vercel/Netlify URL after completing DEPLOYMENT.md]`  
-> **API Health Endpoint**: `[Add deployed Render/Railway URL]/api/health`
+A production-oriented, full-stack e-commerce web application built with **MongoDB, Express.js, React 19, and Node.js**. Designed with an Amazon/Flipkart-inspired storefront and a dedicated Role-Based Access Control (RBAC) Admin Console, featuring URL-synchronized catalog discovery, persistent guest-to-user cart & wishlist synchronization, atomic stock-safe checkout, order tracking, verified-purchase product reviews, and interactive sales analytics.
 
 ---
 
-## Key Highlights
+## Live Deployment
+
+- **Frontend (Storefront & Admin UI):** `https://<your-vercel-or-netlify-domain>` *(See [DEPLOYMENT.md](./DEPLOYMENT.md) for deployment setup)*
+- **Backend API & Health Check:** `https://<your-render-or-railway-domain>/api/health`
+
+---
+
+## Key Features
 
 ### Customer Storefront
-- **Product Discovery & Filtering**: Real-time multi-word keyword search (`$regex` across name, brand, description, and category), category slug/ObjectId filters, multi-brand filters, price bounds, rating thresholds, in-stock filter, sorting (`price-low`, `price-high`, `rating`, `popular`, `newest`), pagination, and full URL query synchronization.
-- **Persistent Guest-to-User Cart & Wishlist**: Unauthenticated shoppers browse with `localStorage` persistence (`invoqe_guest_cart` / `invoqe_guest_wishlist`). On sign-in, guest items merge atomically into MongoDB (`/api/cart/sync` and `/api/wishlist/sync`) with server-enforced pricing and stock caps.
-- **Checkout & Order Lifecycle**: Shipping address validation, promo codes (`INVOQE10`, `FESTIVE20`), server-side price snapshotting, atomic conditional inventory decrements (`{ stock: { $gte: qty } }`) with rollback protection, unique `INVOQE-*` tracking IDs, status filtering, and stock-restoring order cancellation.
-- **Verified Product Reviews & Ratings**: Interactive 1–5 star submission, edit/delete ownership enforcement, 5★–1★ distribution breakdown, server-calculated `isVerifiedPurchase` badges (granted strictly when the user has a `delivered` order for the product), automatic `Product.rating` / `Product.numReviews` aggregation, sorting, and duplicate/self-vote-protected helpfulness voting.
+- **Curated Homepage & Department Bar:** Auto-rotating promotional hero slider, visual department tiles, trending items, best sellers, and recommended products.
+- **Live Product Discovery & URL-Synced Filtering:** Multi-term full-text search across product names, brands, and descriptions; dynamic category filtering; multi-brand selection; price range slider; customer rating threshold (`4★+`, `3★+`); in-stock filter; multi-option sorting; and numbered pagination synchronized with URL query parameters (`/products?category=electronics&minPrice=10000&sort=price-low&page=1`).
+- **Product Detail Showcase:** Multi-angle image gallery, discount badges, technical specifications table, quantity stepper, related products, and live ratings.
+- **Hybrid Guest-to-User Cart & Wishlist:** Unauthenticated visitors persist items in `localStorage` (`invoqe_guest_cart`, `invoqe_guest_wishlist`). Upon login, items automatically merge into MongoDB while enforcing live catalog stock limits and server-side pricing.
+- **Checkout & Order Tracking:** Shipping address auto-fill from user profile, promotional discount codes (`INVOQE10`, `FESTIVE20`), atomic stock validation, and step-by-step parcel tracking (`Processing` → `Confirmed` → `Shipped` → `Delivered` / `Cancelled`).
+- **Verified-Purchase Reviews & Ratings:** Server-verified buyer badges (awarded only when a user has a `delivered` order containing the product), 5★–1★ distribution breakdown, review sorting (`Newest`, `Highest Rated`, `Most Helpful`), helpfulness voting, and automatic MongoDB rating recalculation.
 
 ### Admin Console (`/admin`)
-- **Analytics Overview**: Lazy-loaded Recharts telemetry (`AreaChart` 6-month revenue trajectory, `PieChart` order status distribution, `BarChart` category stock/SKU counts), KPI cards, low-stock watchlist, top-selling SKUs, and recent orders.
-- **Full Management Suite**: CRUD for products (featured/trending flags, gallery URLs, inventory), category management (active/hidden visibility toggles and live SKU counts), order inspection & status transitions (`processing` → `confirmed` → `shipped` → `delivered` / `cancelled`), and customer RBAC management with self-demotion/self-deletion guards.
+- **Role-Based Access Control (RBAC):** Protected client routes (`AdminRoute`) and server middleware (`protect` + `admin`) with self-demotion and self-deletion safeguards.
+- **Interactive Analytics Dashboard:** Powered by **Recharts** — KPI cards (gross/paid revenue, total & average order value, users, products), 6-month revenue trajectory (`AreaChart`), order status distribution (`PieChart`), catalog stock by category (`BarChart`), low-stock watchlist (`stock <= 5`), top-selling products, and recent orders.
+- **Catalog, Category, Order & Customer Management:** Full product CRUD with specifications and featured/trending flags, category management (active/hidden visibility toggles and live SKU counts), order inspection & status transitions with automatic stock restoration on cancellation, and user role administration.
 
 ---
 
 ## Technology Stack
 
 | Layer | Technologies |
-| --- | --- |
-| **Frontend** | React 19 (`^19.3`), Vite (`^8.3`), Tailwind CSS v4 (`@tailwindcss/vite`), React Router DOM (`^7.18`), Axios (`^1.21`), Lucide React, Recharts (`^3.10`), `react-hot-toast` |
-| **Backend** | Node.js, Express.js (`^4.21`), Mongoose (`^8.9`), JSON Web Tokens (`jsonwebtoken`), `bcryptjs`, `cookie-parser`, `helmet`, `cors`, `morgan`, `express-rate-limit` |
-| **Database** | MongoDB / MongoDB Atlas |
-| **Media & Payments** | Cloudinary v2 (`^2.11` with `multer` memoryStorage + `upload_stream`), Razorpay (`^2.9`) |
-| **Tooling & Testing** | `concurrently`, `oxlint`, Node HTTP integration & security test suites (`server/test/*`) |
+| :--- | :--- |
+| **Frontend** | React 19, Vite, Tailwind CSS v4 (`@tailwindcss/vite`), React Router DOM v7, Axios, Lucide React, Recharts, `react-hot-toast` |
+| **Backend** | Node.js, Express.js, Mongoose ODM, JSON Web Tokens (`jsonwebtoken`), `bcryptjs` |
+| **Database & Media** | MongoDB Atlas, Cloudinary (`cloudinary` v2 + `multer` memory storage), Razorpay SDK |
+| **Security & Hardening** | `helmet`, `express-rate-limit`, `trust proxy`, strict environment-aware CORS, NoSQL operator type guards, regex escaping, atomic inventory updates |
 
 ---
 
 ## System & Folder Architecture
 
 ```text
-Invoqe/
-├── client/                         # React + Vite frontend
-│   ├── public/_redirects           # Netlify SPA fallback routing
-│   ├── vercel.json                 # Vercel SPA fallback rewrites
-│   ├── .env.example                # Frontend environment variable template
-│   └── src/
-│       ├── admin/                  # Lazy-loaded Admin Console (Dashboard, Products, Categories, Orders, Customers)
-│       ├── components/
-│       │   ├── common/             # Navbar, CategoryBar, Footer, RatingStars, ProtectedRoute, AdminRoute, EmptyState, ProductSkeleton
-│       │   ├── home/               # HeroBanner, CategoryGrid, PromoBanners
-│       │   ├── layout/             # MainLayout
-│       │   └── product/            # ProductCard, ProductReviews
-│       ├── context/                # AuthContext, CartContext, WishlistContext
-│       ├── services/               # api.js + auth, product, category, cart, wishlist, order, review, admin services
-│       ├── pages/                  # Home, ProductListing, ProductDetail, Cart, Wishlist, Checkout, Orders, Profile, Login, Register, NotFound
-│       └── utils/                  # formatters.js, constants.js
-├── server/                         # Node.js + Express REST API (MVC)
-│   ├── config/                     # db.js, cloudinary.js
-│   ├── controllers/                # auth, user, product, category, cart, wishlist, order, review, admin controllers
-│   ├── middleware/                 # authMiddleware.js (protect, admin), errorMiddleware.js, notFoundMiddleware.js
-│   ├── models/                     # User, Product, Category, Cart, Wishlist, Order, Review
-│   ├── routes/                     # Modular Express routers for all 9 API groups
-│   ├── test/                       # 8 automated integration & security test suites (129 checks)
-│   ├── utils/                      # generateToken.js, seedAdmin.js, seedData.js
-│   ├── .env.example                # Backend environment variable template
-│   └── server.js                   # Express app entry point
-├── docs/screenshots/               # Storefront & Admin screenshots for portfolio/evaluation
-├── DEPLOYMENT.md                   # Atlas, Render/Railway, and Vercel/Netlify deployment guide
-├── DEMO_GUIDE.md                   # Screenshot capture checklist & demo walkthrough script
-└── package.json                    # Monorepo scripts (`dev`, `server`, `client`, `install:all`, `build:client`)
+Invoqe_Ecommerce/
+├── client/                         # React 19 + Vite + Tailwind CSS Frontend
+│   ├── public/
+│   │   └── _redirects              # Netlify SPA fallback routing
+│   ├── src/
+│   │   ├── admin/                  # Lazy-loaded Admin Console (Dashboard, Products, Categories, Orders, Customers)
+│   │   ├── components/             # Reusable UI (Navbar, CategoryBar, ProductCard, ProductReviews, Route Guards, Skeletons)
+│   │   ├── context/                # AuthContext, CartContext, WishlistContext
+│   │   ├── pages/                  # Customer pages (Home, Products, Detail, Cart, Wishlist, Checkout, Orders, Profile, Auth)
+│   │   ├── services/               # Axios client with JWT interceptors & modular API wrappers
+│   │   └── App.jsx                 # Route definitions with React.lazy() code-splitting
+│   ├── .env.example
+│   ├── vercel.json                 # Vercel SPA rewrite rules
+│   └── package.json
+├── server/                         # Node.js + Express MVC REST API
+│   ├── config/                     # MongoDB connection & Cloudinary v2 upload stream helper
+│   ├── controllers/                # Business logic (auth, product, category, cart, wishlist, order, review, admin)
+│   ├── middleware/                 # JWT auth, Admin RBAC, 404 & centralized error handlers
+│   ├── models/                     # Mongoose schemas: User, Product, Category, Cart, Wishlist, Order, Review
+│   ├── routes/                     # Modular Express routers mounted under /api/*
+│   ├── test/                       # 8 automated integration & security test suites (129 tests)
+│   ├── utils/                      # JWT generator, admin seeder (seedAdmin.js), catalog seeder (seedData.js)
+│   ├── .env.example
+│   ├── server.js                   # Express bootstrap, Helmet, CORS, rate limiter & health endpoint
+│   └── package.json
+├── docs/
+│   └── screenshots/                # Application screenshots for documentation
+├── DEMO_GUIDE.md                   # Screenshot capture checklist & 3–5 min demo walkthrough script
+├── DEPLOYMENT.md                   # Production deployment guide (MongoDB Atlas, Render/Railway, Vercel/Netlify)
+├── package.json                    # Monorepo scripts (concurrently)
+└── README.md
 ```
 
 ### Mongoose Data Models (7 Collections)
