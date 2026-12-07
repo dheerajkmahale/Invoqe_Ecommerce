@@ -9,6 +9,7 @@ const connectDB = async () => {
   try {
     const conn = await mongoose.connect(mongoURI, {
       serverSelectionTimeoutMS: 5000,
+      family: 4, // Force IPv4 so Atlas 0.0.0.0/0 IPv4 allowlists work reliably on dual-stack Node
     });
 
     console.log(`[MongoDB] Connected successfully to host: ${conn.connection.host} / database: ${conn.connection.name}`);
