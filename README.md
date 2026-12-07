@@ -6,8 +6,9 @@ A production-oriented, full-stack e-commerce web application built with **MongoD
 
 ## Live Deployment
 
-- **Frontend (Storefront & Admin UI):** `https://<your-vercel-or-netlify-domain>` *(See [DEPLOYMENT.md](./DEPLOYMENT.md) for deployment setup)*
-- **Backend API & Health Check:** `https://<your-render-or-railway-domain>/api/health`
+- **Live Storefront (Vercel):** [https://invoqe-ecommerce.vercel.app](https://invoqe-ecommerce.vercel.app)
+- **Live Backend API (Render):** [https://invoqe-ecommerce.onrender.com](https://invoqe-ecommerce.onrender.com)
+- **Health Check Endpoint:** [https://invoqe-ecommerce.onrender.com/api/health](https://invoqe-ecommerce.onrender.com/api/health) *(See [DEPLOYMENT.md](./DEPLOYMENT.md) for deployment setup)*
 
 ---
 
